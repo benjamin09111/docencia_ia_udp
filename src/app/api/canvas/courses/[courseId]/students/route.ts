@@ -28,8 +28,8 @@ export async function GET(
     else if (courseIdNum === 47552 || courseId.includes("CIT3203_CA03") || courseId.includes("sec_3")) matchedSectionId = "sec_3";
     else if (courseIdNum === 44988 || courseId.includes("CIT3100") || courseId.includes("emergentes")) matchedSectionId = "sec_arq_emergentes";
 
-    if (!CANVAS_TOKEN) {
-      if (matchedSectionId) {
+    // Respaldo con la nómina oficial local cuando Canvas no responde o entrega una lista vacía
+    const rosterFallback = () => {
         const fallbackStudents = INITIAL_STUDENTS_ROSTER.filter((s) => s.seccionId === matchedSectionId).map((st) => ({
           canvas_id: st.canvas_id,
           rut: st.rut,
@@ -45,8 +45,15 @@ export async function GET(
           nota_final: 5.7,
           estado_curso: "Aprobado",
         }));
-        return NextResponse.json(isTeacher ? fallbackStudents : toPublic(fallbackStudents));
-      }
+      return fallbackStudents;
+    };
+    const respondFallback = () => {
+      const list = rosterFallback();
+      return NextResponse.json(isTeacher ? list : toPublic(list));
+    };
+
+    if (!CANVAS_TOKEN) {
+      if (matchedSectionId) return respondFallback();
       return NextResponse.json({ error: "No CANVAS_API_TOKEN configured" }, { status: 401 });
     }
 
@@ -63,6 +70,7 @@ export async function GET(
 
     if (!res.ok) {
       console.error("Error Canvas API students fetch:", res.status, res.statusText);
+      if (matchedSectionId) return respondFallback();
       return NextResponse.json(
         { error: "Error al consultar la lista de estudiantes en Canvas UDP." },
         { status: res.status }
@@ -71,7 +79,8 @@ export async function GET(
 
     const canvasUsers = await res.json();
 
-    if (!Array.isArray(canvasUsers)) {
+    if (!Array.isArray(canvasUsers) || canvasUsers.length === 0) {
+      if (matchedSectionId) return respondFallback();
       return NextResponse.json([]);
     }
 

@@ -26,16 +26,15 @@ export const TeacherCoursesList: React.FC<TeacherCoursesListProps> = ({
   onAnnounceCourses = () => {},
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
-  const [onlyAutomated, setOnlyAutomated] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<"grouped" | "flat">("grouped");
 
   const enrichedCourses = useMemo(() => {
-    return enrichCourseList(courses, sections);
+    // Solo cursos con automatización (TICs II, Arquitecturas Emergentes, Gestión Organizacional...)
+    return enrichCourseList(courses, sections).filter((c) => c.isAutomated);
   }, [courses, sections]);
 
   const filteredEnriched = useMemo(() => {
     return enrichedCourses.filter((c) => {
-      if (onlyAutomated && !c.isAutomated) return false;
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
       return (
@@ -47,7 +46,7 @@ export const TeacherCoursesList: React.FC<TeacherCoursesListProps> = ({
         c.ayudante.toLowerCase().includes(q)
       );
     });
-  }, [enrichedCourses, searchQuery, onlyAutomated]);
+  }, [enrichedCourses, searchQuery]);
 
   const groupedSubjects = useMemo(() => {
     return groupCoursesBySubject(filteredEnriched);
@@ -71,20 +70,9 @@ export const TeacherCoursesList: React.FC<TeacherCoursesListProps> = ({
 
       {/* Controles de visualización y filtros estilo Canvas */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-3 py-2 bg-gray-50/90 border border-[#C7CDD1] rounded-[3px] text-xs">
-        <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={onlyAutomated}
-            onChange={(e) => setOnlyAutomated(e.target.checked)}
-            className="w-4 h-4 text-[#B71C1C] rounded border-gray-300 focus:ring-[#B71C1C] cursor-pointer"
-          />
-          <span className="font-semibold text-[#2D3B45]">
-            Mostrar solo cursos vinculados con agentes IA
-          </span>
-          <span className="text-xs bg-red-50 text-[#B71C1C] font-semibold px-2 py-0.5 rounded border border-red-200">
-            {filteredEnriched.length} secciones activas
-          </span>
-        </label>
+        <span className="text-xs bg-red-50 text-[#B71C1C] font-semibold px-2 py-0.5 rounded border border-red-200 self-start">
+          {filteredEnriched.length} secciones activas
+        </span>
 
         {/* Selector de modo de vista: Agrupado por Asignatura vs Lista Plana */}
         <div className="flex items-center gap-1.5 self-end sm:self-auto">
