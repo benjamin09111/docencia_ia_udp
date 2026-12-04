@@ -36,4 +36,21 @@ describe("cancelarSesion", () => {
       estado: "cancelada", motivo: "Feriado oficial", editadoManual: true,
     });
   });
+
+  it("desplaza desde una sesión editada sin repetir los temas posteriores", () => {
+    const cron = cronograma();
+    cron.semanas[0].sesiones[0].editadoManual = true;
+    cron.semanas[0].sesiones[1].editadoManual = false;
+    const resultado = cancelarSesion(cron, "a", "Cambio docente", { correrContenidos: true });
+    const [a, b, c, d] = resultado.semanas[0].sesiones;
+    expect(a).toMatchObject({ estado: "cancelada", editadoManual: true });
+    expect([b.contenido, c.contenido, d.contenido]).toEqual(["Tema 1", "Tema 2", "Tema 3"]);
+  });
+
+  it("no cambia el cronograma al cancelar una sesión sin_clases", () => {
+    const cron = cronograma();
+    cron.semanas[0].sesiones[0].estado = "sin_clases";
+    const resultado = cancelarSesion(cron, "a", "Feriado", { correrContenidos: true });
+    expect(resultado).toBe(cron);
+  });
 });

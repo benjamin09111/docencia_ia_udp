@@ -18,16 +18,17 @@ export function cancelarSesion(
   if (indice < 0) return cron;
 
   const cancelada = sesiones[indice];
+  if (cancelada.estado !== "programada") return cron;
+
   const actualizadas = new Map<string, SesionCronograma>();
   actualizadas.set(id, { ...cancelada, estado: "cancelada", motivo, editadoManual: true });
   if (opciones.correrContenidos) {
-    const desplazables = sesiones.slice(indice).filter((sesion) => sesion.estado === "programada" && !sesion.editadoManual);
-    const contenidos = desplazables.map((sesion) => ({ contenido: sesion.contenido, contenidoOrden: sesion.contenidoOrden }));
-    const destino = desplazables.slice(1);
-    destino.forEach((sesion, i) => {
-      const contenido = contenidos[i];
-      actualizadas.set(sesion.id, { ...sesion, ...contenido });
-    });
+    const destinos = sesiones.slice(indice + 1).filter((sesion) => sesion.estado === "programada" && !sesion.editadoManual);
+    let contenido = { contenido: cancelada.contenido, contenidoOrden: cancelada.contenidoOrden };
+    for (const destino of destinos) {
+      actualizadas.set(destino.id, { ...destino, ...contenido });
+      contenido = { contenido: destino.contenido, contenidoOrden: destino.contenidoOrden };
+    }
   }
 
   return {
