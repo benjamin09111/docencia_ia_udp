@@ -3,13 +3,14 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { FERIADOS_CHILE_2026 } from "../../src/constants/feriadosChile2026.ts";
+import { CALENDARIO_FIC_2026_2 } from "../../src/constants/calendarioFic2026.ts";
 import { eventoCalendarioAFila } from "../../src/services/cronograma/mapeos.ts";
 import { parsearCalendarioUdp } from "../../src/utils/cronograma/parsearCalendarioUdp.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const calendario = await readFile(resolve(root, "udp_2026.md"), "utf8");
-const eventosInstitucionales = parsearCalendarioUdp(calendario, "2026-2").filter((e) => e.tipo !== "feriado");
-const eventos = [...eventosInstitucionales, ...FERIADOS_CHILE_2026];
+const eventosInstitucionales = parsearCalendarioUdp(calendario, "2026-2").filter((e) => e.tipo !== "feriado" && e.tipo !== "inicio_clases");
+const eventos = [...eventosInstitucionales, ...FERIADOS_CHILE_2026, ...CALENDARIO_FIC_2026_2];
 const filas = eventos.map(eventoCalendarioAFila);
 const columnasTabla = ["id", "periodo", "tipo", "desde", "hasta", "hora_desde", "jornada", "titulo", "aproximada", "codigo_asignatura", "fuente"];
 
@@ -22,7 +23,7 @@ if (process.argv.includes("--dry-run")) {
     console.error("El mapeo no coincide con las columnas de calendario_eventos.");
     process.exit(1);
   }
-  console.log(`Vista previa 2026-2: ${eventos.length} eventos (${eventosInstitucionales.length} UDP, ${FERIADOS_CHILE_2026.length} feriados).`);
+  console.log(`Vista previa 2026-2: ${eventos.length} eventos (${eventosInstitucionales.length} UDP, ${FERIADOS_CHILE_2026.length} feriados, ${CALENDARIO_FIC_2026_2.length} FIC).`);
   console.log(`Columnas Supabase: ${columnasTabla.join(", ")}`);
   for (const evento of eventos) console.log(`${evento.desde}–${evento.hasta} ${evento.tipo}: ${evento.titulo}`);
   process.exit(0);
