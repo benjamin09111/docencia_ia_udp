@@ -11,7 +11,10 @@ Escuelas de Pregrado
 
 Inicio de clases segundo semestre estudiantes nuevos/as y antiguos/as, jornada diurna y vespertina.`;
     const [evento] = parsearCalendarioUdp(texto, "2026-2");
-    expect(evento).toMatchObject({ tipo: "inicio_clases", desde: "2026-08-06", hasta: "2026-08-06", periodo: "2026-2" });
+    expect(evento).toMatchObject({
+      tipo: "inicio_clases", desde: "2026-08-06", hasta: "2026-08-06", periodo: "2026-2",
+      titulo: "Inicio de clases segundo semestre estudiantes nuevos/as y antiguos/as, jornada diurna y vespertina.",
+    });
   });
 
   it("extrae el receso de Fiestas Patrias", () => {
@@ -21,7 +24,7 @@ Universidad
 
 Receso de Fiestas Patrias.`;
     const [evento] = parsearCalendarioUdp(texto, "2026-2");
-    expect(evento).toMatchObject({ tipo: "receso", desde: "2026-09-14", hasta: "2026-09-19" });
+    expect(evento).toMatchObject({ tipo: "receso", desde: "2026-09-14", hasta: "2026-09-19", titulo: "Receso de Fiestas Patrias." });
   });
 
   it("extrae un feriado explícito del calendario UDP", () => {
