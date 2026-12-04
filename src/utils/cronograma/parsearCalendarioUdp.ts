@@ -26,20 +26,20 @@ function rangoDeFechas(linea: string, anio: string): { desde: string; hasta: str
   return { desde: iso(mesInicial, diaInicio), hasta: iso(mesFinal, diaFin) };
 }
 
-function eventoDesde(desde: string, hasta: string, descripcion: string, periodo: string): EventoCalendario | null {
+function eventoDesde(desde: string, hasta: string, titulo: string, periodo: string): EventoCalendario | null {
   let tipo: TipoEvento;
-  if (/\binicio de clases segundo semestre\b/i.test(descripcion)) tipo = "inicio_clases";
-  else if (/\breceso de fiestas patrias\b/i.test(descripcion)) tipo = "receso";
-  else if (/\bferiado en chile\b/i.test(descripcion)) tipo = "feriado";
-  else if (/\bsuspensi[oó]n de (?:docencia|clases|las actividades|actividades)\b/i.test(descripcion)) tipo = "suspension";
+  if (/\binicio de clases segundo semestre\b/i.test(titulo)) tipo = "inicio_clases";
+  else if (/\breceso de fiestas patrias\b/i.test(titulo)) tipo = "receso";
+  else if (/\bferiado en chile\b/i.test(titulo)) tipo = "feriado";
+  else if (/\bsuspensi[oó]n de (?:docencia|clases|las actividades|actividades)\b/i.test(titulo)) tipo = "suspension";
   else return null;
 
-  const hora = /(?:desde|a contar de|a partir de)\s+(?:las\s+)?(\d{1,2}:\d{2})/i.exec(descripcion)?.[1] ?? null;
-  const jornada = /\bdiurnos?\b/i.test(descripcion) ? "diurna" : "todas";
-  const identidad = `${periodo}|${tipo}|${desde}|${hasta}|${hora ?? ""}|${descripcion.toLocaleLowerCase("es")}`;
+  const hora = /(?:desde|a contar de|a partir de)\s+(?:las\s+)?(\d{1,2}:\d{2})/i.exec(titulo)?.[1] ?? null;
+  const jornada = /\bdiurnos?\b/i.test(titulo) ? "diurna" : "todas";
+  const identidad = `${periodo}|${tipo}|${desde}|${hasta}|${hora ?? ""}|${titulo.toLocaleLowerCase("es")}`;
   return {
     id: uuidDeterminista(identidad), periodo, tipo, desde, hasta, horaDesde: hora,
-    jornada, titulo: descripcion, aproximada: false, codigoAsignatura: null, fuente: "calendario_udp",
+    jornada, titulo, aproximada: false, codigoAsignatura: null, fuente: "calendario_udp",
   };
 }
 
@@ -59,8 +59,8 @@ export function parsearCalendarioUdp(contenido: string, periodo: string): Evento
       if (rangoDeFechas(lineas[siguiente], anio)) break;
       detalles.push(lineas[siguiente]);
     }
-    const descripcion = detalles.join(" ");
-    const evento = eventoDesde(rango.desde, rango.hasta, descripcion, periodo);
+    const titulo = detalles.at(-1) ?? "";
+    const evento = eventoDesde(rango.desde, rango.hasta, titulo, periodo);
     if (evento) eventos.set(evento.id, evento);
   }
   return [...eventos.values()].sort((a, b) => a.desde.localeCompare(b.desde) || a.tipo.localeCompare(b.tipo));
