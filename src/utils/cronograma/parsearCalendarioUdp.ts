@@ -35,7 +35,8 @@ function eventoDesde(desde: string, hasta: string, titulo: string, periodo: stri
   else return null;
 
   const hora = /(?:desde|a contar de|a partir de)\s+(?:las\s+)?(\d{1,2}:\d{2})/i.exec(titulo)?.[1] ?? null;
-  const jornada = /\bdiurnos?\b/i.test(titulo) ? "diurna" : "todas";
+  const mantieneVespertino = /\b(?:se mantienen|mantienen)\b.{0,80}\bvespertino\b/i.test(titulo);
+  const jornada = /\bdiurnos?\b/i.test(titulo) || mantieneVespertino ? "diurna" : "todas";
   const identidad = `${periodo}|${tipo}|${desde}|${hasta}|${hora ?? ""}|${titulo.toLocaleLowerCase("es")}`;
   return {
     id: uuidDeterminista(identidad), periodo, tipo, desde, hasta, horaDesde: hora,
