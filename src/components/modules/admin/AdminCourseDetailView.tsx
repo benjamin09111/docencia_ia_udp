@@ -5,6 +5,7 @@ import { CourseSection } from "@/types/attendance";
 import { CanvasBadge } from "@/components/canvas/CanvasBadge";
 import { CanvasButton } from "@/components/canvas/CanvasButton";
 import { AdminSectionScheduleEditor } from "./AdminSectionScheduleEditor";
+import { AdminCatedraScheduleEditor } from "./AdminCatedraScheduleEditor";
 import {
   ArrowLeft,
   Calendar,
@@ -338,12 +339,13 @@ export const AdminCourseDetailView: React.FC<AdminCourseDetailViewProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Formulario Modular de Horarios (Principal y Secundario) y Docentes */}
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-7 space-y-4">
               <AdminSectionScheduleEditor
                 section={section}
                 onSave={handleSaveScheduleData}
                 saveSuccess={saveSuccess}
               />
+              <AdminCatedraScheduleEditor sectionCode={section.codigo} />
             </div>
 
             {/* Ubicación Física y Mini Visor Google Maps (5 Cols) */}
