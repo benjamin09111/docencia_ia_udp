@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
+import { requireRole } from "@/lib/server/auth";
+import { isTrustedMutation } from "@/lib/server/requestSecurity";
 import { requireDocente, jsonSinCache, respuestaDeError } from "@/lib/server/gestionAcceso";
 import { guardarContenidos, obtenerContenidos } from "@/services/cronograma/contenidosRepository";
 
@@ -25,7 +27,8 @@ export async function GET(req: NextRequest, context: Contexto) {
 }
 
 export async function PUT(req: NextRequest, context: Contexto) {
-  const auth = await requireDocente(req);
+  if (!isTrustedMutation(req)) return jsonSinCache({ error: "Origen de solicitud inválido." }, 403);
+  const auth = await requireRole(req, ["admin"]);
   if ("response" in auth) return auth.response;
   const { seccion } = await context.params;
   if (!seccionSchema.safeParse(seccion).success) return jsonSinCache({ error: "Sección inválida." }, 400);
