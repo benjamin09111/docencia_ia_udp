@@ -6,6 +6,7 @@ import { CanvasBadge } from "@/components/canvas/CanvasBadge";
 import { CanvasButton } from "@/components/canvas/CanvasButton";
 import { AdminSectionScheduleEditor } from "./AdminSectionScheduleEditor";
 import { AdminCatedraScheduleEditor } from "./AdminCatedraScheduleEditor";
+import { AdminProgramaContenidosEditor } from "./AdminProgramaContenidosEditor";
 import {
   ArrowLeft,
   Calendar,
@@ -346,6 +347,7 @@ export const AdminCourseDetailView: React.FC<AdminCourseDetailViewProps> = ({
                 saveSuccess={saveSuccess}
               />
               <AdminCatedraScheduleEditor sectionCode={section.codigo} />
+              <AdminProgramaContenidosEditor sectionCode={section.codigo} />
             </div>
 
             {/* Ubicación Física y Mini Visor Google Maps (5 Cols) */}
