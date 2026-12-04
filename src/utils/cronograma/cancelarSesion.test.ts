@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Cronograma, SesionCronograma } from "@/types/cronograma";
 import { cancelarSesion } from "./cancelarSesion";
+import { fusionarEdiciones } from "./fusionarEdiciones";
 
 const sesion = (id: string, fecha: string, contenido: string, editadoManual = false): SesionCronograma => ({
   id, fecha, bloque: { tipo: "catedra", dia: 2, inicio: "10:00", fin: "11:00", sala: null },
@@ -25,5 +26,14 @@ describe("cancelarSesion", () => {
   it("no desplaza contenidos cuando correrContenidos es false", () => {
     const resultado = cancelarSesion(cronograma(), "a", "Suspensión", { correrContenidos: false });
     expect(resultado.semanas[0].sesiones.map((s) => s.contenido)).toEqual(["Tema 1", "Tema 2", "Tema 3", "Tema 4"]);
+  });
+
+  it("conserva la cancelación al fusionar con un cronograma nuevo", () => {
+    const anterior = cancelarSesion(cronograma(), "a", "Feriado oficial", { correrContenidos: false });
+    const nuevo = cronograma();
+    const resultado = fusionarEdiciones(nuevo, anterior);
+    expect(resultado.semanas[0].sesiones[0]).toMatchObject({
+      estado: "cancelada", motivo: "Feriado oficial", editadoManual: true,
+    });
   });
 });

@@ -19,7 +19,7 @@ export function cancelarSesion(
 
   const cancelada = sesiones[indice];
   const actualizadas = new Map<string, SesionCronograma>();
-  actualizadas.set(id, { ...cancelada, estado: "cancelada", motivo });
+  actualizadas.set(id, { ...cancelada, estado: "cancelada", motivo, editadoManual: true });
   if (opciones.correrContenidos) {
     const desplazables = sesiones.slice(indice).filter((sesion) => sesion.estado === "programada" && !sesion.editadoManual);
     const contenidos = desplazables.map((sesion) => ({ contenido: sesion.contenido, contenidoOrden: sesion.contenidoOrden }));
