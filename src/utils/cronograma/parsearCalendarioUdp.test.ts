@@ -49,6 +49,16 @@ Suspensión de docencia en carreras y programas de pregrado diurnos desde las 13
     });
   });
 
+  it("marca jornada diurna cuando se mantienen las actividades vespertinas en línea", () => {
+    const texto = `11 de septiembre
+
+Universidad
+
+Suspensión de las actividades presenciales a contar de las 17:30 hrs. Se mantienen las actividades académicas de posgrado y vespertino en línea.`;
+    const [evento] = parsearCalendarioUdp(texto, "2026-2");
+    expect(evento).toMatchObject({ tipo: "suspension", horaDesde: "17:30", jornada: "diurna" });
+  });
+
   it("no inventa eventos de solemnes o exámenes ausentes en la fuente", () => {
     const eventos = parsearCalendarioUdp("Agosto\n\n16 de agosto\n\nUniversidad\n\nActividad institucional.", "2026-2");
     expect(eventos).toEqual([]);
