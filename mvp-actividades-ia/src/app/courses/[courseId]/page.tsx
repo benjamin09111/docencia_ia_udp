@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { runCourseAgent } from "../../../lib/agent";
 import { getSession } from "../../../lib/session";
 import type { Course } from "../../../types/course";
+import { CourseActivitiesPanel } from "../../../modules/activity-documents/CourseActivitiesPanel";
 
 export default async function CoursePage({ params }: { params: Promise<{ courseId: string }> }) {
   const session = await getSession();
@@ -16,13 +17,14 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
     <section className="detail-content">
       <div className="breadcrumbs">Mis cursos <span>›</span> {course.name}</div>
       <span className="eyebrow">CURSO</span><h1>{course.name}</h1>{course.code && <p className="course-code prominent">{course.code}</p>}
+      <CourseActivitiesPanel courseId={course.id} owner={session.username} />
       <div className="course-sections">
         <article className="info-card"><div className="section-title"><span className="section-number">01</span><div><h2>Descripción del curso</h2><p>Propósito y objetivos extraídos del programa.</p></div></div><p>{course.description ?? course.extractedSummary}</p></article>
         <article className="info-card"><div className="section-title"><span className="section-number">02</span><div><h2>Contenidos</h2><p>Temas que el agente utilizará para proponer actividades.</p></div></div><List items={course.contents} empty="No se identificaron contenidos enumerados." /></article>
         <article className="info-card"><div className="section-title"><span className="section-number">03</span><div><h2>Evaluaciones y notas</h2><p>Instrumentos y componentes de evaluación.</p></div></div><List items={course.evaluations} empty="No se identificaron evaluaciones enumeradas." /></article>
         <article className="info-card calculation-card"><div className="section-title"><span className="section-number">04</span><div><h2>Cálculo de la nota final</h2><p>Fórmula encontrada en el documento.</p></div></div><div className="formula">{course.gradeCalculation ?? "No se identificó una fórmula de cálculo."}</div></article>
         <article className="info-card"><div className="section-title"><span className="section-number">05</span><div><h2>Bibliografía recomendada</h2><p>Referencias incluidas en el programa del curso.</p></div></div><List items={course.bibliography} empty="No se identificó bibliografía enumerada." /></article>
-        <article className="info-card muted-card"><h2>Documento fuente</h2><p>Este contexto fue extraído de <strong>{course.sourceName}</strong>.</p><p className="source-note">La edición de descripción, documentos complementarios y el wizard de actividades se habilitarán sobre este curso.</p><button className="button secondary" disabled>Crear actividad</button></article>
+        <article className="info-card muted-card"><h2>Documento fuente</h2><p>Este contexto fue extraído de <strong>{course.sourceName}</strong>.</p><p className="source-note">La edición de descripción, documentos complementarios y el wizard de actividades se habilitarán sobre este curso.</p><Link className="button secondary" href={`/courses/${course.id}/activities/new`}>Crear actividad</Link></article>
       </div>
     </section>
   </main>;

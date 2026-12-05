@@ -1,0 +1,107 @@
+"""Utilidades de prueba: base SQLite temporal, LLM simulado y solicitudes válidas."""
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import uuid
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+COURSE_ID = str(uuid.uuid4())
+OWNER = "bmorales"
+CONTENTS = ["Introducción a metodologías ágiles", "Scrum: roles, eventos y artefactos", "Kanban y flujo continuo"]
+TEST_ENV = {"OPENROUTER_API_KEY": "test-key-no-real", "ACTIVITY_AGENT_MODEL": "modelo/actividades",
+            "RUBRIC_AGENT_MODEL": "modelo/rubricas", "FALLBACK_AGENT_MODEL": "modelo/respaldo"}
+
+
+def temp_database(description="Curso sandbox de pruebas.") -> str:
+    """Crea una base temporal (fuera de data/) con un curso de prueba del dueño OWNER."""
+    path = os.path.join(tempfile.mkdtemp(prefix="actividades-test-"), "test.db")
+    with sqlite3.connect(path) as connection:
+        connection.execute("CREATE TABLE courses (id TEXT PRIMARY KEY, owner TEXT, name TEXT, code TEXT, description TEXT, contents TEXT)")
+        connection.execute("INSERT INTO courses VALUES (?, ?, ?, ?, ?, ?)",
+                           (COURSE_ID, OWNER, "Gestión de Proyectos de Software", "CIT0000", description, json.dumps(CONTENTS)))
+    return path
+
+
+FUTURE_DUE_DATE = (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%dT23:59")
+DURATION_TYPES = {"prueba_solemne", "laboratorio_practico", "recreativa"}
+
+
+def valid_request(**overrides) -> dict:
+    """Solicitud válida. Según el tipo pide duración (Prueba, Laboratorio, Recreativa) o fecha límite (Tarea, Investigación)."""
+    timed = str(overrides.get("activityTypeId", "tarea")) in DURATION_TYPES
+    request = {
+        "courseId": COURSE_ID,
+        "contentIndex": 1,
+        "activityDescription": "Los estudiantes deben comparar los roles de Scrum en un caso de una startup.",
+        "activityTypeId": "tarea",
+        "modality": "Grupal",
+        "durationMinutes": 45 if timed else None,
+        "dueDate": None if timed else FUTURE_DUE_DATE,
+        "rubric": {"totalPoints": 30, "passPercent": 60, "criteriaCount": 3, "levelCount": 3, "guidance": ""},
+    }
+    request.update(overrides)
+    return request
+
+
+GUIDE_MARKER = "Preparar tarjetas impresas antes de la clase"
+CONSIDERATION_MARKER = "No se permite el uso de IA generativa"
+
+
+def activity_json(minutes=(10, 25, 10), guide=False, considerations=None) -> str:
+    """Respuesta simulada del Agente de Actividades. guide=True incluye la guía docente (Recreativa);
+    las consideraciones van por defecto solo cuando no hay guía (Tarea)."""
+    considerations = (not guide) if considerations is None else considerations
+    return json.dumps({
+        "titulo": "Juego de roles: el equipo Scrum de una startup",
+        "objetivo": "Distinguir las responsabilidades de cada rol de Scrum en una situación realista.",
+        "entregable": {
+            "presentacion": "En esta actividad asumirán un rol de Scrum para resolver un conflicto real de priorización.",
+            "secciones": [{"titulo": "Caso", "contenido": "Una startup debe lanzar su app en dos semanas y el backlog creció."},
+                          {"titulo": "Roles", "contenido": "Product Owner, Scrum Master, Desarrollador, Cliente."}],
+            "instrucciones": ["Lean el caso.", "Discutan desde su rol.", "Acuerden la priorización del backlog."],
+            "entrega": "Un acta breve con las decisiones de priorización del equipo.",
+            "consideraciones": [CONSIDERATION_MARKER, "Citar las fuentes en formato APA."] if considerations else [],
+        },
+        "guiaDocente": {
+            "preparacion": [GUIDE_MARKER],
+            "pasos": [{"titulo": f"Momento {index}", "descripcion": "El docente conduce este momento de la clase.", "minutos": value}
+                      for index, value in enumerate(minutes, start=1)],
+            "cierre": "Guiar una reflexión sobre lo aprendido desde cada rol.",
+        } if guide else None,
+    }, ensure_ascii=False)
+
+
+DEFAULT_LEVELS = [{"nombre": "Logrado", "porcentaje": 100}, {"nombre": "En desarrollo", "porcentaje": 60},
+                  {"nombre": "No logrado", "porcentaje": 0}]
+
+
+def rubric_json(points=(10, 10, 10), level_ids=("N1", "N2", "N3"), levels=None) -> str:
+    return json.dumps({"niveles": DEFAULT_LEVELS if levels is None else levels, "criterios": [
+        {"nombre": f"Criterio {index}", "descripcion": "Evalúa un aspecto observable.", "puntaje": value,
+         "descriptores": {level_id: f"Desempeño observable para {level_id}." for level_id in level_ids}}
+        for index, value in enumerate(points, start=1)]}, ensure_ascii=False)
+
+
+class FakeLlm:
+    """Reemplaza llm.complete devolviendo respuestas en orden y registrando cada llamada."""
+
+    def __init__(self, *responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def __call__(self, messages, model, temperature, max_tokens):
+        self.calls.append({"messages": messages, "model": model})
+        response = self.responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+
+def patched(fake: FakeLlm):
+    return mock.patch("activities.llm.complete", fake), mock.patch.dict(os.environ, TEST_ENV)

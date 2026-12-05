@@ -1,0 +1,38 @@
+"use client";
+
+import type { WizardLimits } from "../shared/activityTypes";
+import type { StepProps } from "./wizardState";
+
+/** Parámetros numéricos de la rúbrica. El Agente de Rúbricas crea niveles, criterios y descriptores. */
+export function RubricStep({ draft, update, limits }: StepProps & { limits: WizardLimits }) {
+  const total = Number(draft.totalPoints);
+  const passPercent = Number(draft.passPercent);
+
+  return <>
+    <div className="field-grid">
+      <label className="field">Puntaje total
+        <input type="number" min={limits.totalPointsMin} max={limits.totalPointsMax} step={1} value={draft.totalPoints}
+          onChange={(event) => update({ totalPoints: event.target.value })} required />
+      </label>
+      <label className="field">Nivel de exigencia (%)
+        <small>Porcentaje del puntaje para aprobar (nota 4,0).</small>
+        <input type="number" min={limits.passPercentMin} max={limits.passPercentMax} step={1} value={draft.passPercent}
+          onChange={(event) => update({ passPercent: event.target.value })} required />
+      </label>
+      <label className="field">Cantidad de criterios (filas)
+        <input type="number" min={limits.criteriaMin} max={limits.criteriaMax} step={1} value={draft.criteriaCount}
+          onChange={(event) => update({ criteriaCount: event.target.value })} required />
+      </label>
+      <label className="field">Cantidad de niveles (columnas)
+        <small>Entre {limits.levelsMin} y {limits.levelsMax}. El agente define sus nombres y porcentajes.</small>
+        <input type="number" min={limits.levelsMin} max={limits.levelsMax} step={1} value={draft.levelCount}
+          onChange={(event) => update({ levelCount: event.target.value })} required />
+      </label>
+    </div>
+    {total > 0 && passPercent > 0 && <p className="type-hint">Puntaje de aprobación: <strong>{Math.round(total * passPercent) / 100}</strong> de {total} puntos.</p>}
+    <label className="field" style={{ marginTop: "1rem" }}>Indicaciones para el Agente de Rúbricas (opcional)
+      <small>Qué priorizar al evaluar, aspectos que no deben faltar. (máx. {limits.rubricGuidanceMax} caracteres)</small>
+      <textarea value={draft.guidance} maxLength={limits.rubricGuidanceMax} onChange={(event) => update({ guidance: event.target.value })} />
+    </label>
+  </>;
+}

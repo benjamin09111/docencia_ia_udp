@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "python -m unittest discover -s agents/tests -t agents",
+    "test:http": "node --test tests/http-security.test.mjs",
+    "test:live": "node -e \"process.env.RUN_LIVE_AGENT_TESTS=1;require('child_process').execSync('python -m unittest discover -s agents/tests -t agents -p test_live*.py -v',{stdio:'inherit'})\""
   },
   "dependencies": {
     "next": "16.4.6",

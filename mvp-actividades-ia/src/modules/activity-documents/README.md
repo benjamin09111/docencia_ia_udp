@@ -1,5 +1,3 @@
 # Módulo de documentos de actividades
 
-Zona exclusiva para documentos complementarios, exportación y archivos asociados a actividades.
-
-Debe permanecer desacoplada de la subida y extracción inicial del curso.
+Editor de la actividad generada y de su rúbrica (JSON), guardado (`PUT /api/activities/[id]`) y exportación a PDF (`GET /api/activities/[id]/pdf`).

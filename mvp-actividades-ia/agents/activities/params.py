@@ -1,0 +1,164 @@
+"""Validación de los parámetros del wizard (entrada del docente). Fuente única de límites para UI y backend."""
+import json
+import re
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from .guards import (ValidationError, as_dict, as_int, as_list, as_number, as_uuid, clean_text,
+                     reject_unknown_keys, safe_user_text)
+
+CATALOG_PATH = Path(__file__).resolve().parent.parent / "catalog" / "activity_types.json"
+
+LIMITS = {
+    "descriptionMin": 10, "descriptionMax": 2000,
+    "durationMin": 5, "durationMax": 480,
+    "totalPointsMin": 1, "totalPointsMax": 1000,
+    "passPercentMin": 1, "passPercentMax": 100,
+    "criteriaMin": 1, "criteriaMax": 12,
+    "levelsMin": 2, "levelsMax": 6, "levelNameMax": 60,
+    "rubricGuidanceMax": 1500,
+    "peopleMin": 2, "peopleMax": 15,
+    "dueDateMaxDays": 365,
+}
+DUE_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+MODALITIES = ["Individual", "Parejas", "Grupal"]
+
+
+def load_activity_types() -> list[dict]:
+    with open(CATALOG_PATH, encoding="utf-8") as catalog:
+        return json.load(catalog)
+
+
+def activity_type(type_id) -> dict:
+    for item in load_activity_types():
+        if item["id"] == type_id:
+            return item
+    raise ValidationError("Selecciona un tipo de actividad válido del catálogo.")
+
+
+def validate_dynamic(kind: dict, dynamic_id, people):
+    """Dinámica (solo tipos que la tienen, p. ej. Recreativa) y personas por grupo (solo si la dinámica lo pide)."""
+    dynamics = kind.get("dinamicas") or []
+    if not dynamics:
+        if dynamic_id is not None or people is not None:
+            raise ValidationError(f"La actividad «{kind['titulo']}» no usa dinámicas.")
+        return None, None
+    dynamic = next((item for item in dynamics if item["id"] == dynamic_id), None)
+    if not dynamic:
+        raise ValidationError("Selecciona una dinámica válida.")
+    if dynamic["pidePersonas"]:
+        return dynamic, as_int(people, "cantidad de personas por grupo", LIMITS["peopleMin"], LIMITS["peopleMax"])
+    if people is not None:
+        raise ValidationError(f"La dinámica «{dynamic['titulo']}» no usa cantidad de personas.")
+    return dynamic, None
+
+
+def validate_due_date(value, allow_past: bool = False) -> str:
+    """Fecha límite de entrega en formato AAAA-MM-DDTHH:MM (hora local). Al generar debe ser futura."""
+    if not isinstance(value, str) or not DUE_DATE_PATTERN.match(value):
+        raise ValidationError("Indica una fecha límite de entrega válida (fecha y hora).")
+    try:
+        moment = datetime.strptime(value, "%Y-%m-%dT%H:%M")
+    except ValueError:
+        raise ValidationError("Indica una fecha límite de entrega válida (fecha y hora).") from None
+    if not allow_past and moment <= datetime.now():
+        raise ValidationError("La fecha límite de entrega debe ser posterior a la fecha actual.")
+    if moment > datetime.now() + timedelta(days=LIMITS["dueDateMaxDays"]):
+        raise ValidationError(f"La fecha límite no puede superar {LIMITS['dueDateMaxDays']} días desde hoy.")
+    return value
+
+
+def validate_schedule(kind: dict, duration, due_date, allow_past: bool = False):
+    """Duración (Prueba, Laboratorio, Recreativa) o fecha límite (Tarea, Investigación), según el catálogo."""
+    if kind.get("pideDuracion"):
+        duration = as_int(duration, "duración (minutos)", LIMITS["durationMin"], LIMITS["durationMax"])
+    elif duration is not None:
+        raise ValidationError(f"La actividad «{kind['titulo']}» no usa duración.")
+    if kind.get("pideFechaEntrega"):
+        due_date = validate_due_date(due_date, allow_past)
+    elif due_date is not None:
+        raise ValidationError(f"La actividad «{kind['titulo']}» no usa fecha límite de entrega.")
+    return duration, due_date
+
+
+def validate_levels(raw_levels, expected_count=None) -> list[dict]:
+    """Niveles de desempeño (creados por el Agente de Rúbricas o editados por el docente)."""
+    from .schemas import text
+
+    levels = as_list(raw_levels, "niveles de desempeño", LIMITS["levelsMin"], LIMITS["levelsMax"])
+    if expected_count is not None and len(levels) != expected_count:
+        raise ValidationError(f"se pidieron exactamente {expected_count} niveles y llegaron {len(levels)}")
+    result = []
+    for index, raw in enumerate(levels, start=1):
+        level = as_dict(raw, f"nivel {index}")
+        result.append({
+            "id": f"N{index}",
+            "nombre": text(level.get("nombre"), f"nombre del nivel {index}", LIMITS["levelNameMax"], 1),
+            "porcentaje": as_number(level.get("porcentaje"), f"porcentaje del nivel {index}", 0, 100, 1),
+        })
+    if result[0]["porcentaje"] != 100:
+        raise ValidationError("el primer nivel (el más alto) debe valer exactamente 100")
+    if any(current["porcentaje"] >= previous["porcentaje"] for previous, current in zip(result, result[1:])):
+        raise ValidationError("los porcentajes de los niveles deben ir de mayor a menor, sin repetirse")
+    if len({level["nombre"].lower() for level in result}) != len(result):
+        raise ValidationError("los nombres de los niveles no pueden repetirse")
+    return result
+
+
+def validate_generation_request(payload, course_contents: list[str]) -> dict:
+    """Valida todo lo que llega del wizard. `course_contents` proviene de la BD, nunca del cliente."""
+    data = as_dict(payload, "solicitud")
+    reject_unknown_keys(data, {"courseId", "contentIndex", "activityDescription", "activityTypeId", "dynamicId",
+                               "peoplePerGroup", "modality", "durationMinutes", "dueDate", "rubric"}, "solicitud")
+    if not course_contents:
+        raise ValidationError("El curso no tiene contenidos identificados para crear actividades.")
+    content_index = as_int(data.get("contentIndex"), "contenido", 0, len(course_contents) - 1)
+    kind = activity_type(data.get("activityTypeId"))
+    dynamic, people = validate_dynamic(kind, data.get("dynamicId"), data.get("peoplePerGroup"))
+    duration, due_date = validate_schedule(kind, data.get("durationMinutes"), data.get("dueDate"))
+    if kind["requiereRubrica"]:
+        rubric = validate_rubric_params(data.get("rubric"))
+    elif data.get("rubric") is not None:
+        raise ValidationError(f"La actividad «{kind['titulo']}» no lleva rúbrica.")
+    else:
+        rubric = None
+    modality = data.get("modality")
+    if modality not in MODALITIES:
+        raise ValidationError("Selecciona una modalidad válida.")
+    return {
+        "courseId": as_uuid(data.get("courseId"), "curso"),
+        "content": clean_text(str(course_contents[content_index])[:800], "contenido", 800, multiline=False),
+        "contentIndex": content_index,
+        "description": safe_user_text(data.get("activityDescription"), "descripción de la actividad",
+                                      LIMITS["descriptionMax"], LIMITS["descriptionMin"]),
+        "activityType": kind,
+        "dynamic": dynamic,
+        "peoplePerGroup": people,
+        "modality": modality,
+        "durationMinutes": duration,
+        "dueDate": due_date,
+        "rubric": rubric,
+    }
+
+
+def validate_rubric_params(payload) -> dict:
+    """Parámetros del paso «Rúbrica» del wizard (también se usan para regenerar la rúbrica de una actividad)."""
+    rubric = as_dict(payload, "rúbrica")
+    reject_unknown_keys(rubric, {"totalPoints", "passPercent", "criteriaCount", "levelCount", "guidance"}, "rúbrica")
+    guidance = rubric.get("guidance", "")
+    return {
+        "totalPoints": as_int(rubric.get("totalPoints"), "puntaje total", LIMITS["totalPointsMin"], LIMITS["totalPointsMax"]),
+        "passPercent": as_int(rubric.get("passPercent"), "nivel de exigencia", LIMITS["passPercentMin"], LIMITS["passPercentMax"]),
+        "criteriaCount": as_int(rubric.get("criteriaCount"), "cantidad de criterios", LIMITS["criteriaMin"], LIMITS["criteriaMax"]),
+        "levelCount": as_int(rubric.get("levelCount"), "cantidad de niveles", LIMITS["levelsMin"], LIMITS["levelsMax"]),
+        "guidance": safe_user_text(guidance, "indicaciones para la rúbrica", LIMITS["rubricGuidanceMax"]) if guidance else "",
+    }
+
+
+def course_context(course_row) -> dict:
+    """Contexto mínimo del curso que se entrega a los agentes (solo lo necesario)."""
+    return {
+        "nombre": clean_text((course_row["name"] or "")[:300], "nombre del curso", 300, multiline=False),
+        "codigo": clean_text((course_row["code"] or "")[:40], "código del curso", 40, multiline=False),
+        "descripcion": clean_text((course_row["description"] or "")[:2500], "descripción del curso", 2500),
+    }
