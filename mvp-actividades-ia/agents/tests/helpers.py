@@ -43,7 +43,7 @@ def valid_request(**overrides) -> dict:
         "modality": "Grupal",
         "durationMinutes": 45 if timed else None,
         "dueDate": None if timed else FUTURE_DUE_DATE,
-        "rubric": {"totalPoints": 30, "passPercent": 60, "criteriaCount": 3, "levelCount": 3, "guidance": ""},
+        "rubric": {"scale": "nota", "totalPoints": 30, "passPercent": 60, "criteriaCount": 3, "levelCount": 3, "guidance": "", "discounts": []},
     }
     request.update(overrides)
     return request
@@ -81,10 +81,41 @@ DEFAULT_LEVELS = [{"nombre": "Logrado", "porcentaje": 100}, {"nombre": "En desar
                   {"nombre": "No logrado", "porcentaje": 0}]
 
 
+def exam_json(points=(10, 10, 10), solutions=True) -> str:
+    """Respuesta simulada para una prueba: una parte con puntaje por pregunta y su pauta de corrección."""
+    return json.dumps({
+        "titulo": "Solemne 1: roles y eventos de Scrum",
+        "objetivo": "Aplicar los roles y eventos de Scrum a situaciones de una startup.",
+        "entregable": {
+            "presentacion": "Responda cada pregunta justificando con claridad sus decisiones.",
+            "secciones": [{"titulo": f"Tema {index}", "contenido": f"Una startup enfrenta la situación {index} con su backlog.",
+                           "partes": [{"texto": f"Explique qué decisión tomaría el Product Owner en la situación {index}.", "puntos": value}],
+                           **({"pauta": f"El Product Owner prioriza el backlog según el valor de negocio de la situación {index}."} if solutions else {})}
+                          for index, value in enumerate(points, start=1)],
+            "instrucciones": ["Se permite una hoja de apuntes."],
+            "entrega": "Respuestas escritas justificadas.",
+            "consideraciones": [],
+        },
+        "guiaDocente": None,
+    }, ensure_ascii=False)
+
+
+APPROVED = json.dumps({"aprobado": True, "problemas": []})
+NAMES = ["uno", "dos", "tres", "cuatro", "cinco", "seis"]
+DESCRIPTORS = {
+    "N1": "Presenta completo el criterio {name} con todos sus elementos justificados y verificados en el trabajo.",
+    "N2": "Presenta el criterio {name} con un error menor: omite la justificación de uno de sus elementos.",
+    "N3": "Cubre solo una parte del criterio {name} y confunde conceptos centrales sin corregirlos.",
+    "N4": "No entrega evidencia del criterio {name} en el trabajo presentado.",
+    "N5": "Menciona el criterio {name} sin desarrollarlo ni aplicarlo al caso planteado en la actividad.",
+    "N6": "Contradice los datos entregados al abordar el criterio {name}, llegando a conclusiones incorrectas.",
+}
+
+
 def rubric_json(points=(10, 10, 10), level_ids=("N1", "N2", "N3"), levels=None) -> str:
     return json.dumps({"niveles": DEFAULT_LEVELS if levels is None else levels, "criterios": [
-        {"nombre": f"Criterio {index}", "descripcion": "Evalúa un aspecto observable.", "puntaje": value,
-         "descriptores": {level_id: f"Desempeño observable para {level_id}." for level_id in level_ids}}
+        {"nombre": f"Criterio {NAMES[index - 1]}", "descripcion": "Evalúa un aspecto observable.", "puntaje": value,
+         "descriptores": {level_id: DESCRIPTORS[level_id].format(name=NAMES[index - 1]) for level_id in level_ids}}
         for index, value in enumerate(points, start=1)]}, ensure_ascii=False)
 
 

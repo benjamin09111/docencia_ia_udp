@@ -4,15 +4,16 @@ import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .guards import (ValidationError, as_dict, as_int, as_list, as_number, as_uuid, clean_text,
+from .guards import (ValidationError, as_dict, as_int, as_list, as_number, as_uuid, clean_text, neutralize,
                      reject_unknown_keys, safe_user_text)
+from .rubric_schema import SCALES, validate_discounts
 
 CATALOG_PATH = Path(__file__).resolve().parent.parent / "catalog" / "activity_types.json"
 
 LIMITS = {
     "descriptionMin": 10, "descriptionMax": 2000,
     "durationMin": 5, "durationMax": 480,
-    "totalPointsMin": 1, "totalPointsMax": 1000,
+    "totalPointsMin": 1, "totalPointsMax": 1000, "decimasMin": 0.1, "decimasMax": 6, "discountsMax": 6,
     "passPercentMin": 1, "passPercentMax": 100,
     "criteriaMin": 1, "criteriaMax": 12,
     "levelsMin": 2, "levelsMax": 6, "levelNameMax": 60,
@@ -127,7 +128,7 @@ def validate_generation_request(payload, course_contents: list[str]) -> dict:
         raise ValidationError("Selecciona una modalidad válida.")
     return {
         "courseId": as_uuid(data.get("courseId"), "curso"),
-        "content": clean_text(str(course_contents[content_index])[:800], "contenido", 800, multiline=False),
+        "content": clean_text(neutralize(str(course_contents[content_index])[:800]), "contenido", 800, multiline=False),
         "contentIndex": content_index,
         "description": safe_user_text(data.get("activityDescription"), "descripción de la actividad",
                                       LIMITS["descriptionMax"], LIMITS["descriptionMin"]),
@@ -142,23 +143,37 @@ def validate_generation_request(payload, course_contents: list[str]) -> dict:
 
 
 def validate_rubric_params(payload) -> dict:
-    """Parámetros del paso «Rúbrica» del wizard (también se usan para regenerar la rúbrica de una actividad)."""
+    """Parámetros del paso «Rúbrica» del wizard (también se usan para regenerar la rúbrica de una actividad).
+    Escala «nota»: puntaje total y exigencia. Escala «décimas»: máximo de décimas (0,1 a 6,0), sin exigencia."""
     rubric = as_dict(payload, "rúbrica")
-    reject_unknown_keys(rubric, {"totalPoints", "passPercent", "criteriaCount", "levelCount", "guidance"}, "rúbrica")
+    reject_unknown_keys(rubric, {"scale", "totalPoints", "passPercent", "criteriaCount", "levelCount", "guidance", "discounts"}, "rúbrica")
+    scale = rubric.get("scale", "nota")
+    if scale not in SCALES:
+        raise ValidationError("Selecciona una escala válida: nota o décimas.")
+    if scale == "decimas":
+        total = as_number(rubric.get("totalPoints"), "máximo de décimas", LIMITS["decimasMin"], LIMITS["decimasMax"], 1)
+        if rubric.get("passPercent") is not None:
+            raise ValidationError("La escala en décimas no usa nivel de exigencia.")
+        pass_percent = None
+    else:
+        total = as_int(rubric.get("totalPoints"), "puntaje total", LIMITS["totalPointsMin"], LIMITS["totalPointsMax"])
+        pass_percent = as_int(rubric.get("passPercent"), "nivel de exigencia", LIMITS["passPercentMin"], LIMITS["passPercentMax"])
     guidance = rubric.get("guidance", "")
     return {
-        "totalPoints": as_int(rubric.get("totalPoints"), "puntaje total", LIMITS["totalPointsMin"], LIMITS["totalPointsMax"]),
-        "passPercent": as_int(rubric.get("passPercent"), "nivel de exigencia", LIMITS["passPercentMin"], LIMITS["passPercentMax"]),
+        "scale": scale,
+        "totalPoints": total,
+        "passPercent": pass_percent,
         "criteriaCount": as_int(rubric.get("criteriaCount"), "cantidad de criterios", LIMITS["criteriaMin"], LIMITS["criteriaMax"]),
         "levelCount": as_int(rubric.get("levelCount"), "cantidad de niveles", LIMITS["levelsMin"], LIMITS["levelsMax"]),
         "guidance": safe_user_text(guidance, "indicaciones para la rúbrica", LIMITS["rubricGuidanceMax"]) if guidance else "",
+        "discounts": validate_discounts(rubric.get("discounts")),
     }
 
 
 def course_context(course_row) -> dict:
     """Contexto mínimo del curso que se entrega a los agentes (solo lo necesario)."""
     return {
-        "nombre": clean_text((course_row["name"] or "")[:300], "nombre del curso", 300, multiline=False),
-        "codigo": clean_text((course_row["code"] or "")[:40], "código del curso", 40, multiline=False),
-        "descripcion": clean_text((course_row["description"] or "")[:2500], "descripción del curso", 2500),
+        "nombre": clean_text(neutralize((course_row["name"] or "")[:300]), "nombre del curso", 300, multiline=False),
+        "codigo": clean_text(neutralize((course_row["code"] or "")[:40]), "código del curso", 40, multiline=False),
+        "descripcion": clean_text(neutralize((course_row["description"] or "")[:2500]), "descripción del curso", 2500),
     }

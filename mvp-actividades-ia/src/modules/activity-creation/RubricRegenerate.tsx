@@ -3,20 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
-import type { StoredActivity, WizardLimits } from "../shared/activityTypes";
+import type { Discount, StoredActivity, WizardLimits } from "../shared/activityTypes";
 import { RubricStep } from "./RubricStep";
 import { emptyDraft, stepError, toRubricParams, type WizardDraft } from "./wizardState";
 
 /** Edición = reutilizar el último paso del wizard: se ajustan los parámetros y el agente regenera la rúbrica. */
-type Props = { activity: StoredActivity & { rubricParams: NonNullable<StoredActivity["rubricParams"]> }; limits: WizardLimits };
+type Props = { activity: StoredActivity & { rubricParams: NonNullable<StoredActivity["rubricParams"]> }; limits: WizardLimits; suggested: Discount[] };
 
-export function RubricRegenerate({ activity, limits }: Props) {
+export function RubricRegenerate({ activity, limits, suggested }: Props) {
   const router = useRouter();
   const params = activity.rubricParams;
   const [draft, setDraft] = useState<WizardDraft>({
     ...emptyDraft,
-    totalPoints: String(params.totalPoints), passPercent: String(params.passPercent),
-    criteriaCount: String(params.criteriaCount), levelCount: String(params.levelCount), guidance: params.guidance,
+    scale: params.scale, totalPoints: String(params.totalPoints), passPercent: params.passPercent === null ? "" : String(params.passPercent),
+    criteriaCount: String(params.criteriaCount), levelCount: String(params.levelCount), guidance: params.guidance, discounts: params.discounts,
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,7 +45,7 @@ export function RubricRegenerate({ activity, limits }: Props) {
   }
 
   return <div className="activity-card">
-    <RubricStep draft={draft} update={update} limits={limits} />
+    <RubricStep draft={draft} update={update} limits={limits} suggested={suggested} />
     {error && <p className="notice error" role="alert">{error}</p>}
     <div className="wizard-actions">
       <Link className="button secondary" href={viewUrl}>Cancelar</Link>

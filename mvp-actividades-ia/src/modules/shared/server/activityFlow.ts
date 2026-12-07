@@ -14,7 +14,8 @@ const maxOutputBytes = 8_000_000;
 
 // Solo estas variables llegan al proceso de agentes (nunca SESSION_SECRET ni otras credenciales).
 const forwardedEnv = ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "TEMP", "TMP", "HOME", "USERPROFILE", "APPDATA",
-  "LOCALAPPDATA", "OPENROUTER_API_KEY", "ACTIVITY_AGENT_MODEL", "RUBRIC_AGENT_MODEL", "FALLBACK_AGENT_MODEL", "AGENT_TIMEOUT_SECONDS"];
+  "LOCALAPPDATA", "OPENROUTER_API_KEY", "ACTIVITY_AGENT_MODEL", "RUBRIC_AGENT_MODEL", "FALLBACK_AGENT_MODEL", "AGENT_TIMEOUT_SECONDS",
+  "ACTIVITY_REVIEW", "REVIEW_AGENT_MODEL", "ACTIVITY_DAILY_LIMIT"];
 
 function agentEnv() {
   const env: Record<string, string> = { PYTHONIOENCODING: "utf-8", PYTHONDONTWRITEBYTECODE: "1" };

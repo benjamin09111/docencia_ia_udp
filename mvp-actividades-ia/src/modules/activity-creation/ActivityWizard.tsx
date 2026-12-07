@@ -55,7 +55,7 @@ export function ActivityWizard({ options }: { options: WizardOptions }) {
     <div className="activity-card">
       {step === 0 && <TypeStep draft={draft} update={update} options={options} />}
       {step === 1 && <ContentStep draft={draft} update={update} options={options} type={selectedType} />}
-      {step === 2 && withRubric && <RubricStep draft={draft} update={update} limits={options.limits} />}
+      {step === 2 && withRubric && <RubricStep draft={draft} update={update} limits={options.limits} suggested={options.suggestedDiscounts} />}
       {error && <p className="notice error" role="alert">{error}</p>}
       <div className="wizard-actions">
         <button className="button secondary" onClick={() => { setError(""); setStep((current) => current - 1); }} disabled={step === 0 || isGenerating}>Anterior</button>

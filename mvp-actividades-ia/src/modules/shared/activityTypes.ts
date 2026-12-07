@@ -10,6 +10,7 @@ export type ActivityTypeOption = {
 export type WizardLimits = {
   descriptionMin: number; descriptionMax: number; durationMin: number; durationMax: number;
   totalPointsMin: number; totalPointsMax: number; passPercentMin: number; passPercentMax: number;
+  decimasMin: number; decimasMax: number; discountsMax: number;
   criteriaMin: number; criteriaMax: number; levelsMin: number; levelsMax: number; levelNameMax: number; rubricGuidanceMax: number;
   peopleMin: number; peopleMax: number;
 };
@@ -19,6 +20,8 @@ export type WizardOptions = {
   activityTypes: ActivityTypeOption[];
   modalities: string[];
   limits: WizardLimits;
+  /** Descuentos y condiciones habituales de la facultad, para agregarlos con un clic. */
+  suggestedDiscounts: Discount[];
 };
 
 export type GenerationRequest = {
@@ -35,15 +38,29 @@ export type GenerationRequest = {
   rubric: RubricParams | null;
 };
 
-export type RubricParams = { totalPoints: number; passPercent: number; criteriaCount: number; levelCount: number; guidance: string };
+export type Discount = { situacion: string; cambio: string };
+export type RubricScale = "nota" | "decimas";
+/** En «décimas» totalPoints es el máximo de décimas que se suma a la nota y no hay exigencia (passPercent = null). */
+export type RubricParams = {
+  scale: RubricScale; totalPoints: number; passPercent: number | null; criteriaCount: number; levelCount: number; guidance: string; discounts: Discount[];
+};
 
 export type ActivityStep = { paso: number; titulo: string; descripcion: string; minutos: number };
 export type RubricLevel = { id: string; nombre: string; porcentaje: number };
-export type RubricCriterion = { id: string; nombre: string; descripcion: string; puntaje: number; descriptores: Record<string, string> };
+export type RubricCriterion = { id: string; nombre: string; descripcion: string; puntaje: number; grupo?: string; descriptores: Record<string, string> };
 
 export type TeacherGuide = { preparacion: string[]; pasos: ActivityStep[]; cierre: string };
-export type StudentHandout = { presentacion: string; secciones: { titulo: string; contenido: string }[]; instrucciones: string[]; entrega: string; consideraciones?: string[] };
-export type ActivityRubric = { puntajeTotal: number; exigencia: number; puntajeAprobacion: number; niveles: RubricLevel[]; criterios: RubricCriterion[] };
+export type HandoutExample = { entrada: string; salida: string; explicacion?: string };
+export type HandoutSection = {
+  titulo: string; contenido: string; especificaciones?: string[]; ejemplos?: HandoutExample[];
+  /** Solo pruebas: ítems a responder con su puntaje, y solución modelo (exclusiva del docente). */
+  partes?: { texto: string; puntos: number }[]; pauta?: string;
+};
+export type StudentHandout = { presentacion: string; secciones: HandoutSection[]; instrucciones: string[]; entrega: string; consideraciones?: string[] };
+export type ActivityRubric = {
+  escala?: RubricScale; puntajeTotal: number; exigencia: number | null; puntajeAprobacion: number | null;
+  niveles: RubricLevel[]; criterios: RubricCriterion[]; descuentos?: Discount[];
+};
 
 /** Tres partes separadas: guía docente (solo pantalla), entregable del estudiante (PDF) y rúbrica. */
 export type ActivityDocument = {

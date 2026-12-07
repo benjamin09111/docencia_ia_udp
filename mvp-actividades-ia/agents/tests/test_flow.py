@@ -6,9 +6,12 @@ import unittest
 from contextlib import closing
 from unittest import mock
 
-from tests.helpers import CONSIDERATION_MARKER, COURSE_ID, FUTURE_DUE_DATE, GUIDE_MARKER, OWNER, FakeLlm, activity_json, patched, rubric_json, temp_database, valid_request
+from tests.helpers import CONSIDERATION_MARKER, COURSE_ID, FUTURE_DUE_DATE, GUIDE_MARKER, OWNER, APPROVED, FakeLlm, activity_json, exam_json, patched, rubric_json, temp_database, valid_request
 import activity_flow
 from activities import store
+
+
+RUBRIC_20 = {"scale": "nota", "totalPoints": 20, "passPercent": 50, "criteriaCount": 2, "levelCount": 2, "guidance": "", "discounts": []}
 
 
 def pdf_text(result) -> str:
@@ -137,11 +140,11 @@ class FlowTest(unittest.TestCase):
 
     def test_get_returns_last_rubric_params_for_prefill(self):
         created = self.generate()["data"]
-        self.assertEqual(created["rubricParams"], {"totalPoints": 30, "passPercent": 60, "criteriaCount": 3, "levelCount": 3, "guidance": ""})
+        self.assertEqual(created["rubricParams"], {"scale": "nota", "totalPoints": 30, "passPercent": 60, "criteriaCount": 3, "levelCount": 3, "guidance": "", "discounts": []})
 
     def test_regenerate_rubric_keeps_activity_and_updates_params(self):
         created = self.generate()["data"]
-        rubric = {"totalPoints": 20, "passPercent": 50, "criteriaCount": 2, "levelCount": 2, "guidance": "Priorizar la argumentación."}
+        rubric = {**RUBRIC_20, "guidance": "Priorizar la argumentación."}
         levels = [{"nombre": "Logrado", "porcentaje": 100}, {"nombre": "No logrado", "porcentaje": 0}]
         fake = FakeLlm(rubric_json((12, 8), ("N1", "N2"), levels))
         result = self.regenerate(created["id"], rubric, fake)
@@ -157,7 +160,7 @@ class FlowTest(unittest.TestCase):
 
     def test_regenerate_rubric_security(self):
         created = self.generate()["data"]
-        valid = {"totalPoints": 20, "passPercent": 50, "criteriaCount": 2, "levelCount": 2, "guidance": ""}
+        valid = RUBRIC_20
         self.assertEqual(self.regenerate(created["id"], valid, FakeLlm(), owner="intruso")["code"], "not_found")
         for rubric in ({**valid, "totalPoints": 0}, {**valid, "model": "x"}, {**valid, "levelCount": 9}, None, []):
             with self.subTest(rubric=rubric):
@@ -173,7 +176,7 @@ class FlowTest(unittest.TestCase):
 
     def test_regenerate_failure_keeps_previous_rubric(self):
         created = self.generate()["data"]
-        valid = {"totalPoints": 20, "passPercent": 50, "criteriaCount": 2, "levelCount": 2, "guidance": ""}
+        valid = RUBRIC_20
         self.assertEqual(self.regenerate(created["id"], valid, FakeLlm("x", "x", "x", "x"))["code"], "agent_failed")
         unchanged = call(self.database, command="get", owner=OWNER, activityId=created["id"])["data"]
         self.assertEqual(unchanged["document"], created["document"])
@@ -200,7 +203,7 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(result["data"]["document"]["guiaDocente"]["preparacion"], [GUIDE_MARKER])
         self.assertNotIn(GUIDE_MARKER, pdf_text(pdf))  # la guía docente nunca va al PDF del estudiante
         self.assertIn("Lean el caso", pdf_text(pdf))
-        rubric = {"totalPoints": 20, "passPercent": 50, "criteriaCount": 2, "levelCount": 2, "guidance": ""}
+        rubric = RUBRIC_20
         fake = FakeLlm()
         self.assertEqual(self.regenerate(activity_id, rubric, fake)["code"], "validation")
         self.assertEqual(fake.calls, [])
@@ -223,21 +226,36 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(created["document"]["actividad"]["fechaEntrega"], FUTURE_DUE_DATE)
         self.assertIsNone(created["document"]["actividad"]["duracionMinutos"])
         text = pdf_text(call(self.database, command="export-pdf", owner=OWNER, activityId=created["id"]))
-        self.assertIn("Fecha límite de entrega", text)
+        self.assertIn("Condiciones de entrega", text)
+        self.assertIn("Fecha de entrega", text)
         self.assertIn("23:59 hrs.", text)
         self.assertIn(CONSIDERATION_MARKER, text)
         self.assertNotIn("Tiempo:", text)
-        self.assertNotIn("RUT:", text)
+        self.assertNotIn("Rut:", text)
 
-    def test_exam_pdf_has_student_header_and_duration(self):
-        llm_patch, env_patch = patched(FakeLlm(activity_json(considerations=False), rubric_json()))
+    def test_exam_pdfs_follow_the_university_templates(self):
+        llm_patch, env_patch = patched(FakeLlm(exam_json(), APPROVED, rubric_json()))
         with llm_patch, env_patch:
             created = call(self.database, command="generate", owner=OWNER, request=valid_request(activityTypeId="prueba_solemne"))
         self.assertTrue(created["ok"], created)
-        text = pdf_text(call(self.database, command="export-pdf", owner=OWNER, activityId=created["data"]["id"]))
-        for label in ("Nombre:", "RUT:", "Sección:", "Tiempo: 45 minutos"):
+        activity_id = created["data"]["id"]
+        text = pdf_text(call(self.database, command="export-pdf", owner=OWNER, activityId=activity_id))
+        for label in ("Nombre:", "Rut:", "Nota", "ARTÍCULO 50", "Pregunta 1: Tema 1", "[10 puntos]", "Facultad de Ingeniería y Ciencias", "45 minutos"):
             self.assertIn(label, text)
-        self.assertNotIn("Fecha límite", text)
+        self.assertNotIn("prioriza el backlog", text)  # la pauta nunca va en el PDF del estudiante
+        key = pdf_text(call(self.database, command="export-pdf", owner=OWNER, activityId=activity_id, doc="pauta"))
+        self.assertIn("prioriza el backlog", key)
+        self.assertIn("Documento exclusivo del docente", key)
+        rubric = pdf_text(call(self.database, command="export-pdf", owner=OWNER, activityId=activity_id, doc="rubrica"))
+        for label in ("Tabla de puntajes", "Criterio", "Pts.", "Logrado (100 %)", "Total"):
+            self.assertIn(label, rubric)
+
+    def test_only_exams_have_an_answer_key_and_documents_are_validated(self):
+        activity_id = self.generate()["data"]["id"]
+        for document in ("pauta", "otro"):
+            with self.subTest(document=document):
+                result = call(self.database, command="export-pdf", owner=OWNER, activityId=activity_id, doc=document)
+                self.assertEqual(result["code"], "validation")
 
     def test_legacy_format_is_reported_safely(self):
         activity_id = self.generate()["data"]["id"]
@@ -247,7 +265,7 @@ class FlowTest(unittest.TestCase):
         for command in ("export-pdf", "regenerate-rubric"):
             with self.subTest(command=command):
                 result = call(self.database, command=command, owner=OWNER, activityId=activity_id,
-                              rubric={"totalPoints": 20, "passPercent": 50, "criteriaCount": 2, "levelCount": 2, "guidance": ""})
+                              rubric=RUBRIC_20)
                 self.assertEqual(result["code"], "validation")
                 self.assertIn("formato anterior", result["message"])
 

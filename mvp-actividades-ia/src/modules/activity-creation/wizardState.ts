@@ -1,15 +1,16 @@
-import type { ActivityTypeOption, GenerationRequest, RubricParams } from "../shared/activityTypes";
+import type { ActivityTypeOption, Discount, GenerationRequest, RubricParams, RubricScale } from "../shared/activityTypes";
 
 /** Estado del wizard: todo parte vacío; el docente define cada parámetro. */
 export type WizardDraft = {
   contentIndex: string; activityDescription: string; activityTypeId: string; dynamicId: string; peoplePerGroup: string;
   modality: string; durationMinutes: string; dueDate: string;
-  totalPoints: string; passPercent: string; criteriaCount: string; levelCount: string; guidance: string;
+  scale: RubricScale | ""; totalPoints: string; passPercent: string; criteriaCount: string; levelCount: string; guidance: string;
+  discounts: Discount[];
 };
 
 export const emptyDraft: WizardDraft = {
   contentIndex: "", activityDescription: "", activityTypeId: "", dynamicId: "", peoplePerGroup: "", modality: "", durationMinutes: "", dueDate: "",
-  totalPoints: "", passPercent: "", criteriaCount: "", levelCount: "", guidance: "",
+  scale: "", totalPoints: "", passPercent: "", criteriaCount: "", levelCount: "", guidance: "", discounts: [],
 };
 
 export type StepProps = { draft: WizardDraft; update: (patch: Partial<WizardDraft>) => void };
@@ -27,14 +28,24 @@ export function stepError(step: number, draft: WizardDraft, type?: ActivityTypeO
     if (type?.pideDuracion && !draft.durationMinutes) return "Indica la duración de la actividad.";
     if (type?.pideFechaEntrega && !draft.dueDate) return "Indica la fecha límite de entrega.";
   }
-  if (step === 2 && (!draft.totalPoints || !draft.passPercent || !draft.criteriaCount || !draft.levelCount)) return "Completa los parámetros de la rúbrica.";
+  if (step === 2) return rubricError(draft);
+  return "";
+}
+
+function rubricError(draft: WizardDraft): string {
+  if (!draft.scale) return "Elige cómo se expresa la evaluación: nota o décimas.";
+  if (!draft.totalPoints || !draft.criteriaCount || !draft.levelCount || (draft.scale === "nota" && !draft.passPercent)) return "Completa los parámetros de la rúbrica.";
+  if (draft.discounts.some((item) => !item.situacion.trim() || !item.cambio.trim())) return "Completa o quita las filas vacías de descuentos y condiciones.";
   return "";
 }
 
 export function toRubricParams(draft: WizardDraft): RubricParams {
+  const decimas = draft.scale === "decimas";
   return {
+    scale: draft.scale === "decimas" ? "decimas" : "nota",
     totalPoints: Number(draft.totalPoints),
-    passPercent: Number(draft.passPercent),
+    passPercent: decimas ? null : Number(draft.passPercent),
+    discounts: draft.discounts.map((item) => ({ situacion: item.situacion.trim(), cambio: item.cambio.trim() })),
     criteriaCount: Number(draft.criteriaCount),
     levelCount: Number(draft.levelCount),
     guidance: draft.guidance,

@@ -22,6 +22,6 @@ export default async function EditActivityPage({ params }: { params: Promise<{ c
     <span className="eyebrow">EDITAR RÚBRICA</span>
     <h1>{activity.data.title}</h1>
     <p>Ajusta los parámetros y el Agente de Rúbricas generará una nueva rúbrica para esta actividad. La actividad se mantiene igual.</p>
-    <RubricRegenerate activity={{ ...activity.data, rubricParams }} limits={options.data.limits} />
+    <RubricRegenerate activity={{ ...activity.data, rubricParams }} limits={options.data.limits} suggested={options.data.suggestedDiscounts} />
   </ActivityShell>;
 }

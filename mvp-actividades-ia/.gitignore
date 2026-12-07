@@ -4,3 +4,5 @@ data/
 .env.local
 *.tsbuildinfo
 __pycache__/
+agents/assets/lib.tgz
+agents/assets/liberation-fonts-ttf-2.1.5/

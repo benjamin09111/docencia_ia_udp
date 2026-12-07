@@ -1,7 +1,10 @@
 [
   {
     "id": "prueba_solemne",
-    "pideDuracion": true, "pideFechaEntrega": false, "consideraciones": false, "encabezadoEstudiante": true,
+    "pideDuracion": true,
+    "pideFechaEntrega": false,
+    "consideraciones": false,
+    "minutosPorPregunta": 8,
     "titulo": "Prueba o Solemne",
     "descripcion": "Evaluación sumativa escrita e individual que mide el dominio del contenido mediante preguntas de desarrollo, aplicación o resolución de problemas.",
     "instrucciones": [
@@ -9,11 +12,16 @@
       "Plantear preguntas de dificultad progresiva: comprensión, aplicación y análisis.",
       "Cerrar con una pregunta que integre el contenido."
     ],
-    "requiereRubrica": true
+    "requiereRubrica": true,
+    "formato": "prueba",
+    "puntajePorPregunta": true,
+    "pauta": true
   },
   {
     "id": "investigacion",
-    "pideDuracion": false, "pideFechaEntrega": true, "consideraciones": false, "encabezadoEstudiante": false,
+    "pideDuracion": false,
+    "pideFechaEntrega": true,
+    "consideraciones": false,
     "titulo": "Investigación",
     "descripcion": "Trabajo de indagación en fuentes sobre un tema del curso, que termina en un informe o presentación con conclusiones propias.",
     "instrucciones": [
@@ -22,11 +30,14 @@
       "Analizar y contrastar la información encontrada.",
       "Entregar un informe con conclusiones propias y referencias."
     ],
-    "requiereRubrica": true
+    "requiereRubrica": true,
+    "formato": "tarea"
   },
   {
     "id": "tarea",
-    "pideDuracion": false, "pideFechaEntrega": true, "consideraciones": true, "encabezadoEstudiante": false,
+    "pideDuracion": false,
+    "pideFechaEntrega": true,
+    "consideraciones": true,
     "titulo": "Tarea",
     "descripcion": "Ejercicio de práctica fuera de clase para aplicar y reforzar lo visto, con un entregable concreto.",
     "instrucciones": [
@@ -34,11 +45,14 @@
       "Plantear ejercicios o preguntas de aplicación del contenido.",
       "Indicar el formato de entrega."
     ],
-    "requiereRubrica": true
+    "requiereRubrica": true,
+    "formato": "tarea"
   },
   {
     "id": "laboratorio_practico",
-    "pideDuracion": true, "pideFechaEntrega": false, "consideraciones": false, "encabezadoEstudiante": false,
+    "pideDuracion": true,
+    "pideFechaEntrega": false,
+    "consideraciones": false,
     "titulo": "Laboratorio práctico",
     "descripcion": "Sesión práctica guiada donde los estudiantes aplican el contenido con herramientas o casos reales y entregan evidencia de lo realizado.",
     "instrucciones": [
@@ -47,11 +61,14 @@
       "Registrar resultados y evidencias.",
       "Responder preguntas de análisis sobre lo obtenido."
     ],
-    "requiereRubrica": true
+    "requiereRubrica": true,
+    "formato": "tarea"
   },
   {
     "id": "recreativa",
-    "pideDuracion": true, "pideFechaEntrega": false, "consideraciones": false, "encabezadoEstudiante": false,
+    "pideDuracion": true,
+    "pideFechaEntrega": false,
+    "consideraciones": false,
     "titulo": "Recreativa",
     "descripcion": "Dinámica breve y participativa para motivar, activar conocimientos o reforzar el contenido de forma lúdica. No se califica.",
     "instrucciones": [
@@ -66,79 +83,135 @@
         "id": "juego_de_roles",
         "titulo": "Juego de roles",
         "descripcion": "Cada estudiante asume un rol dentro de un escenario realista y el grupo debe resolver una situación o tomar una decisión desde esas perspectivas.",
-        "instrucciones": ["Presentar el escenario y repartir un rol a cada integrante.", "Cada rol prepara su postura o interés.", "El grupo interactúa y toma una decisión.", "Cierre: qué aprendimos desde cada rol."],
+        "instrucciones": [
+          "Presentar el escenario y repartir un rol a cada integrante.",
+          "Cada rol prepara su postura o interés.",
+          "El grupo interactúa y toma una decisión.",
+          "Cierre: qué aprendimos desde cada rol."
+        ],
         "pidePersonas": true
       },
       {
         "id": "preguntas_reflexion",
         "titulo": "Preguntas de reflexión abiertas",
         "descripcion": "Preguntas abiertas que invitan a pensar, relacionar el contenido con la experiencia y argumentar una postura, sin respuesta única.",
-        "instrucciones": ["Plantear 2 a 4 preguntas abiertas.", "Tiempo de reflexión individual.", "Compartir respuestas en parejas o grupos.", "Puesta en común de las ideas principales."],
+        "instrucciones": [
+          "Plantear 2 a 4 preguntas abiertas.",
+          "Tiempo de reflexión individual.",
+          "Compartir respuestas en parejas o grupos.",
+          "Puesta en común de las ideas principales."
+        ],
         "pidePersonas": false
       },
       {
         "id": "planteamiento_caso",
         "titulo": "Planteamiento de un caso",
         "descripcion": "Se presenta una situación real o realista vinculada al contenido y los estudiantes la analizan para proponer una solución o decisión.",
-        "instrucciones": ["Presentar el caso con sus datos clave.", "Identificar el problema central.", "Proponer alternativas de solución.", "Elegir y justificar una solución."],
+        "instrucciones": [
+          "Presentar el caso con sus datos clave.",
+          "Identificar el problema central.",
+          "Proponer alternativas de solución.",
+          "Elegir y justificar una solución."
+        ],
         "pidePersonas": false
       },
       {
         "id": "lluvia_de_ideas",
         "titulo": "Lluvia de ideas",
         "descripcion": "Los estudiantes aportan libremente y sin juicios todas las ideas que se les ocurren sobre un tema, para luego ordenarlas.",
-        "instrucciones": ["Plantear el tema o la pregunta detonante.", "Recolectar ideas sin juzgarlas.", "Agrupar y priorizar las ideas.", "Sintetizar las conclusiones."],
+        "instrucciones": [
+          "Plantear el tema o la pregunta detonante.",
+          "Recolectar ideas sin juzgarlas.",
+          "Agrupar y priorizar las ideas.",
+          "Sintetizar las conclusiones."
+        ],
         "pidePersonas": false
       },
       {
         "id": "debate",
         "titulo": "Debate",
         "descripcion": "El curso se divide en posturas sobre una afirmación del contenido y las defiende con argumentos, réplicas y contraargumentos.",
-        "instrucciones": ["Presentar la afirmación a debatir.", "Formar los bandos y preparar argumentos.", "Rondas de argumentación y réplica.", "Cierre con los mejores argumentos de cada lado."],
+        "instrucciones": [
+          "Presentar la afirmación a debatir.",
+          "Formar los bandos y preparar argumentos.",
+          "Rondas de argumentación y réplica.",
+          "Cierre con los mejores argumentos de cada lado."
+        ],
         "pidePersonas": false
       },
       {
         "id": "share",
         "titulo": "Share (pensar, parejas, compartir)",
         "descripcion": "Cada estudiante piensa primero solo, luego discute con un compañero y finalmente comparten con el grupo o el curso.",
-        "instrucciones": ["Plantear una pregunta o problema.", "Reflexión individual.", "Discusión en parejas.", "Compartir con el curso."],
+        "instrucciones": [
+          "Plantear una pregunta o problema.",
+          "Reflexión individual.",
+          "Discusión en parejas.",
+          "Compartir con el curso."
+        ],
         "pidePersonas": false
       },
       {
         "id": "fichas",
         "titulo": "Fichas",
         "descripcion": "Los estudiantes crean fichas breves con preguntas y respuestas sobre el contenido, y luego las usan para repasar entre ellos.",
-        "instrucciones": ["Explicar el formato de la ficha.", "Cada estudiante o grupo crea sus fichas.", "Intercambiar fichas y responder.", "Revisar las respuestas en conjunto."],
+        "instrucciones": [
+          "Explicar el formato de la ficha.",
+          "Cada estudiante o grupo crea sus fichas.",
+          "Intercambiar fichas y responder.",
+          "Revisar las respuestas en conjunto."
+        ],
         "pidePersonas": false
       },
       {
         "id": "video_reflexion",
         "titulo": "Ver video y reflexionar",
         "descripcion": "Se ve un video breve relacionado con el contenido y luego se reflexiona y discute a partir de preguntas guía.",
-        "instrucciones": ["Presentar el video y su propósito.", "Ver el video con preguntas guía en mente.", "Discutir en grupos.", "Puesta en común de conclusiones."],
+        "instrucciones": [
+          "Presentar el video y su propósito.",
+          "Ver el video con preguntas guía en mente.",
+          "Discutir en grupos.",
+          "Puesta en común de conclusiones."
+        ],
         "pidePersonas": false
       },
       {
         "id": "quiz",
         "titulo": "Quiz",
         "descripcion": "Preguntas breves de opción múltiple o respuesta corta para repasar el contenido de forma lúdica (por ejemplo con Kahoot o Mentimeter), sin nota.",
-        "instrucciones": ["Explicar la dinámica del quiz.", "Responder las preguntas por rondas.", "Revisar las respuestas correctas y aclarar errores.", "Cierre con los conceptos más difíciles."],
+        "instrucciones": [
+          "Explicar la dinámica del quiz.",
+          "Responder las preguntas por rondas.",
+          "Revisar las respuestas correctas y aclarar errores.",
+          "Cierre con los conceptos más difíciles."
+        ],
         "pidePersonas": false
       },
       {
         "id": "mapa_conceptual",
         "titulo": "Mapas conceptuales",
         "descripcion": "Los estudiantes construyen un diagrama con los conceptos clave del contenido y las relaciones entre ellos.",
-        "instrucciones": ["Entregar o identificar los conceptos clave.", "Organizar los conceptos jerárquicamente.", "Conectar conceptos con relaciones explicadas.", "Presentar y comparar los mapas."],
+        "instrucciones": [
+          "Entregar o identificar los conceptos clave.",
+          "Organizar los conceptos jerárquicamente.",
+          "Conectar conceptos con relaciones explicadas.",
+          "Presentar y comparar los mapas."
+        ],
         "pidePersonas": false
       },
       {
         "id": "elevator_pitch",
         "titulo": "Elevator pitch",
         "descripcion": "Presentación muy breve (1 a 2 minutos) en la que los estudiantes explican y venden una idea, solución o concepto de forma clara y convincente.",
-        "instrucciones": ["Explicar el desafío y la estructura del pitch.", "Preparar el pitch.", "Presentar en 1 a 2 minutos.", "Retroalimentación breve entre pares."],
+        "instrucciones": [
+          "Explicar el desafío y la estructura del pitch.",
+          "Preparar el pitch.",
+          "Presentar en 1 a 2 minutos.",
+          "Retroalimentación breve entre pares."
+        ],
         "pidePersonas": false
       }
-    ]
+    ],
+    "formato": "tarea"
   }
 ]

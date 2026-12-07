@@ -51,3 +51,21 @@
 .tag { margin-left: .5rem; padding: .1rem .45rem; color: var(--teal-dark); background: #fff; border: .0625rem solid #9cc7d1; border-radius: .25rem; font-size: .72rem; font-weight: 700; }
 .prose { white-space: pre-line; line-height: 1.55; }
 .section-note { margin: .3rem 0 .8rem; color: var(--muted); font-size: .84rem; }
+.code-block { margin: .5rem 0 1rem; padding: .8rem 1rem; overflow-x: auto; background: var(--teal-pale); border: .0625rem solid var(--line); border-radius: .3rem; font-family: ui-monospace, Consolas, monospace; font-size: .8rem; line-height: 1.5; white-space: pre; }
+
+/* Descuentos y condiciones de la rúbrica */
+.discounts { margin-top: 1rem; padding: 0; border: 0; }
+.discounts small { display: block; margin-bottom: .5rem; color: var(--muted); }
+.discount-row { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: .5rem; margin-bottom: .5rem; }
+.discount-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* Entregable con la estructura de las guías de la facultad */
+.example-box { margin: .6rem 0; padding: .7rem .9rem; border: .0625rem solid var(--ink); border-radius: .2rem; font-size: .9rem; }
+.example-box p { margin: .25rem 0; white-space: pre-wrap; }
+.part-list { margin: .4rem 0 .8rem; padding-left: 1.4rem; }
+.part-list .score-tag { display: inline; margin-left: .4rem; }
+.answer-key { margin-top: .6rem; padding: .7rem .9rem; border-left: .25rem solid var(--danger); background: #fdf3f3; }
+.group-row td { font-weight: 700; background: var(--teal-pale); }
+.section-editor { margin: 1rem 0; padding: .8rem 1rem; border: .0625rem solid var(--line); border-radius: .35rem; }
+.section-editor legend { padding: 0 .4rem; font-weight: 700; }
+.section-editor .discount-row { grid-template-columns: 1fr 1fr 1.4fr; }

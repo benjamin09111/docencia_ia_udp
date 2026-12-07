@@ -7,6 +7,7 @@ import argparse
 import base64
 import json
 import logging
+import os
 import re
 import sys
 from contextlib import closing
@@ -17,7 +18,9 @@ from activities.agent_base import AgentFailed, OutOfScope
 from activities.guards import ValidationError, as_dict, as_uuid
 from activities.params import (LIMITS, MODALITIES, course_context, load_activity_types, validate_generation_request,
                                validate_rubric_params)
-from activities.pdf_export import render_pdf
+from activities.docx_export import render_docx
+from activities.pdf_base import INSTITUTION
+from activities.pdf_export import DOCUMENTS, render_pdf
 from activities.rubric_agent import design_rubric
 from activities.schemas import build_rubric, validate_document
 
@@ -44,19 +47,31 @@ def wizard_options(connection, owner, payload):
               "dinamicas": [{key: dynamic[key] for key in ("id", "titulo", "descripcion", "pidePersonas")} for dynamic in item.get("dinamicas", [])]}
              for item in load_activity_types()]
     return {"course": {"id": row["id"], "name": row["name"], "code": row["code"], "contents": store.course_contents(row)},
-            "activityTypes": types, "modalities": MODALITIES, "limits": LIMITS}
+            "activityTypes": types, "modalities": MODALITIES, "limits": LIMITS,
+            "suggestedDiscounts": INSTITUTION["descuentosSugeridos"]}
+
+
+def spend_guard(connection, owner):
+    """Tope diario de ejecuciones de agentes por docente (ACTIVITY_DAILY_LIMIT, por defecto 25; 0 = sin tope)."""
+    try:
+        limit = int(os.environ.get("ACTIVITY_DAILY_LIMIT", "25"))
+    except ValueError:
+        limit = 25
+    if limit > 0 and not store.register_run(connection, owner, limit):
+        raise ValidationError(f"Alcanzaste el límite diario de {limit} generaciones con IA. Podrás crear más mañana.")
 
 
 def generate(connection, owner, payload):
     request = as_dict(payload.get("request"), "solicitud")
     row = require_course(connection, owner, request.get("courseId"))
     params = validate_generation_request(request, store.course_contents(row))
+    spend_guard(connection, owner)
     course = course_context(row)
     output = design_activity(course, params)
     rubric = None
     if params["rubric"]:
         levels, criteria = design_rubric(course, params, output, output["entregable"])
-        rubric = build_rubric(levels, criteria, params["rubric"]["passPercent"])
+        rubric = rubric_from(params["rubric"], levels, criteria)
     activity = {
         "titulo": output["titulo"],
         "objetivo": output["objetivo"],
@@ -71,6 +86,10 @@ def generate(connection, owner, payload):
     stored_params = {key: value for key, value in params.items() if key not in ("activityType", "dynamic")} | {
         "activityTypeId": params["activityType"]["id"], "dynamicId": params["dynamic"]["id"] if params["dynamic"] else None}
     return store.insert_activity(connection, owner, row["id"], stored_params, document)
+
+
+def rubric_from(rubric_params: dict, levels, criteria) -> dict:
+    return build_rubric(levels, criteria, rubric_params["passPercent"], rubric_params["scale"], rubric_params["discounts"])
 
 
 def activity_kind(kind: dict, dynamic) -> dict:
@@ -103,21 +122,29 @@ def regenerate_rubric(connection, owner, payload):
     row = store.get_course(connection, owner, activity["courseId"])
     if not row:
         raise NotFound("Curso no encontrado.")
+    spend_guard(connection, owner)
     document = activity["document"]
     params = {"content": document["actividad"]["contenido"], "modality": document["actividad"]["modalidad"], "rubric": rubric}
     levels, criteria = design_rubric(course_context(row), params, document["actividad"], document["entregable"])
-    document["rubrica"] = build_rubric(levels, criteria, rubric["passPercent"])
+    document["rubrica"] = rubric_from(rubric, levels, criteria)
     stored = store.stored_params(connection, owner, activity["id"]) | {"rubric": rubric}
     return store.update_activity(connection, owner, activity["id"], document, stored)
 
 
 def export_pdf(connection, owner, payload):
+    """Exporta «entregable» (estudiante), «rubrica» o «pauta» (solo pruebas) en PDF o, con format=docx, en Word editable."""
+    which, file_format = payload.get("doc", "entregable"), payload.get("format", "pdf")
+    if which not in DOCUMENTS or file_format not in ("pdf", "docx"):
+        raise ValidationError("Documento no válido.")
     activity = require_activity(connection, owner, payload.get("activityId"), current_format=True)
     row = store.get_course(connection, owner, activity["courseId"])
     course = course_context(row) if row else {}
     kind = next((item for item in load_activity_types() if item["id"] == activity["document"]["actividad"]["tipo"]["id"]), {})
-    pdf = render_pdf(activity["document"], course, student_header=bool(kind.get("encabezadoEstudiante")))
-    return {"filename": f"actividad-{activity['id'][:8]}.pdf", "pdf": base64.b64encode(pdf).decode("ascii")}
+    try:
+        content = (render_pdf if file_format == "pdf" else render_docx)(activity["document"], course, kind, which)
+    except ValueError as error:
+        raise ValidationError(str(error)) from None
+    return {"filename": f"{which}-{activity['id'][:8]}.{file_format}", "pdf": base64.b64encode(content).decode("ascii")}
 
 
 COMMANDS = {

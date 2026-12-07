@@ -25,7 +25,7 @@ export function verifySessionToken(token?: string) {
 
   try {
     const session = JSON.parse(Buffer.from(payload, "base64url").toString()) as { username?: string; exp?: number };
-    return session.username === "bmorales" && typeof session.exp === "number" && session.exp > Date.now()
+    return typeof session.username === "string" && /^[a-z0-9_.-]{1,64}$/.test(session.username) && typeof session.exp === "number" && session.exp > Date.now()
       ? { username: session.username, exp: session.exp }
       : null;
   } catch {

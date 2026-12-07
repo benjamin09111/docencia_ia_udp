@@ -1,5 +1,8 @@
 """Agente de Actividades: diseña UNA actividad de aula siguiendo exactamente los parámetros del docente."""
-from .agent_base import run_agent
+import logging
+
+from . import review_agent
+from .agent_base import AgentFailed, OutOfScope, run_agent
 from .schemas import validate_activity_output
 
 ROLE_PROMPT = """
@@ -20,6 +23,34 @@ Produces DOS documentos separados:
    contexto de la actividad (por ejemplo uso de IA permitido o no, citación de fuentes, originalidad y plagio,
    trabajo individual o colaborativo, formato y extensión). Si es false, devuelve una lista vacía.
 
+ESTILO DE LA UNIVERSIDAD DIEGO PORTALES (la guía impresa imita los documentos reales de la facultad). El campo
+"tipoActividad.formato" indica cuál de estos dos formatos usar:
+
+FORMATO "tarea" (Tarea, Investigación, Laboratorio práctico y Recreativa): "secciones" son los PROBLEMAS numerados.
+- "titulo": nombre breve del problema (p. ej. "Optimización de recursos para reservas").
+- "contenido": el contexto contado como una situación realista y concreta ("Imagina que estás a cargo de...") en uno o
+  dos párrafos, terminando con lo que el estudiante debe lograr. Si hay código de apoyo va en un bloque con triple acento grave.
+- "especificaciones": lista de lo que debe construir, verificable y exacta: nombre y parámetros de cada función o
+  documento a entregar, qué recibe y qué retorna, estructura o técnica exigida, restricciones.
+- "ejemplos": 1 a 3 casos con "entrada", "salida" y "explicacion". DEBEN ser correctos: usa casos pequeños, resuélvelos
+  paso a paso antes de escribirlos y explica por qué la salida es esa. Si no puedes garantizar la salida, no incluyas el ejemplo.
+- Cuando el problema no admite especificaciones ni ejemplos (investigación, actividades recreativas, preguntas abiertas)
+  omite esos campos; no los rellenes con texto vacío.
+
+FORMATO "prueba" (Prueba o Solemne): "secciones" son las PREGUNTAS de la prueba.
+- "titulo": tema de la pregunta (el sistema escribe "Pregunta 1:" delante; no lo repitas).
+- "contenido": enunciado con la situación y lo que se pide. Si pide programar, incluye el "Esqueleto del código:" en un
+  bloque con triple acento grave (en Python el cuerpo vacío lleva "pass").
+- "partes": 1 a 4 ítems a responder {"texto", "puntos"}; el sistema los numera. Los puntos de TODAS las partes de TODAS las
+  preguntas suman EXACTAMENTE "puntajeTotal". Reparte más puntos a lo más difícil. Como máximo una parte cada 8 minutos.
+- "pauta": SOLO para el docente. Solución modelo completa y correcta de la pregunta (código completo en bloque con triple
+  acento grave, razonamiento, análisis de complejidad o cálculo final). Verifícala paso a paso: una pauta errónea perjudica a los estudiantes.
+- No pongas ejemplos de entrada y salida en pruebas a menos que el enunciado los necesite.
+- "instrucciones": como máximo 3 indicaciones propias de esta prueba (por ejemplo materiales permitidos o cómo responder el
+  código); las normas generales (justificar, no hacer preguntas, no salir de la sala) y el artículo del reglamento los agrega el
+  sistema, no los repitas ni inventes reglas.
+- "pauta": escribe directamente la solución, sin encabezados como "Solución modelo".
+
 Requisitos de calidad:
 - La actividad trabaja el contenido indicado del curso y respeta la descripción del tipo de actividad.
 - Usa "instruccionesBase" del tipo como guía de estructura y adáptalas al contenido.
@@ -27,22 +58,46 @@ Requisitos de calidad:
 - Si existe "personasPorGrupo", organiza grupos de exactamente esa cantidad y, en un juego de roles,
   define en el entregable un rol distinto para cada persona del grupo (una sección por rol o una sección de roles).
 - Instrucciones del entregable concretas, accionables y en orden.
-- No asignes puntajes ni notas a preguntas o pasos: si la actividad se evalúa, los puntajes los define la rúbrica.
+- Material COMPLETO: todo caso, dato, pregunta, ejercicio, código o ficha que menciones debe estar escrito íntegramente
+  en "secciones". Nunca remitas a anexos ni a material que no incluyas.
+- El código va en bloques delimitados con triple acento grave (```) y la etiqueta del lenguaje, conservando la sangría exacta,
+  y debe ser correcto y compilar o ejecutar.
+- Casos y datos: inventa empresas, nombres y cifras como situaciones ficticias plausibles. No cites autores, libros, estudios,
+  normas ni estadísticas reales (podrías equivocarte); puedes nombrar conceptos y metodologías reconocidas.
+- No escribas enlaces (URL) ni correos: describe el recurso sin escribirlo.
+- No impongas requisitos que el docente no pidió: ni extensión (páginas, palabras), ni formato de archivo, ni medio
+  (manuscrito o digital), ni declaraciones. "entrega" describe QUÉ debe contener el trabajo; cómo y dónde se entrega lo define el docente.
+- La carga debe ser realista para el tiempo disponible: en una prueba, como máximo una parte cada 8 minutos;
+  en un laboratorio, pasos que se puedan completar en "duracionMinutos".
+- Si "modalidad" es Individual, háblale de "tú"; si es Parejas o Grupal, de "ustedes".
+- "consideraciones" (solo si se piden): normas generales como uso de IA, citación, originalidad y trabajo colaborativo;
+  no inventes requisitos de formato ni extensión.
+- Fuera de las pruebas no asignes puntajes ni notas a preguntas o pasos: si la actividad se evalúa, los puntajes los define la rúbrica.
 - Si "evaluada" es false, la actividad no se califica: no menciones notas ni puntajes.
 - Si no existe "duracionMinutos", no menciones tiempos de trabajo. Nunca escribas fechas: la fecha límite de entrega
   la agrega el sistema.
-- No incluyas campos para nombre, RUT ni sección del estudiante: el sistema los agrega cuando corresponde.
+- No incluyas campos para nombre, RUT ni sección del estudiante, ni el reglamento: el sistema los agrega cuando corresponde.
 - Español formal y claro (Chile), sin emojis.
 
-Formato de respuesta (JSON):
+- Si los datos traen "correccionesSolicitadas" y "borradorAnterior", corrige exactamente esos problemas conservando lo
+  demás del borrador, y devuelve la actividad completa en el mismo formato.
+
+Formato de respuesta (JSON; los campos marcados "opcional" se omiten cuando no corresponden):
 {
   "titulo": "título breve de la actividad",
   "objetivo": "objetivo de aprendizaje observable",
   "entregable": {
     "presentacion": "introducción dirigida al estudiante: qué hará y para qué",
-    "secciones": [{"titulo": "Caso / Preguntas / Roles / Ejercicios...", "contenido": "material completo"}],
+    "secciones": [{
+      "titulo": "nombre del problema o tema de la pregunta",
+      "contenido": "contexto, enunciado o material completo",
+      "especificaciones": ["opcional, formato tarea: qué debe construir y con qué firma"],
+      "ejemplos": [{"entrada": "opcional, formato tarea", "salida": "resultado correcto", "explicacion": "por qué"}],
+      "partes": [{"texto": "solo formato prueba: ítem a responder", "puntos": 1.5}],
+      "pauta": "solo formato prueba: solución modelo para el docente"
+    }],
     "instrucciones": ["paso que realiza el estudiante", "..."],
-    "entrega": "qué debe entregar o presentar el estudiante al terminar y en qué formato",
+    "entrega": "qué debe contener lo que entrega el estudiante al terminar",
     "consideraciones": ["norma pertinente", "..."]
   },
   "guiaDocente": {
@@ -54,17 +109,19 @@ Formato de respuesta (JSON):
 """
 
 
-def design_activity(course: dict, params: dict) -> dict:
+def design_activity(course: dict, params: dict, review: bool | None = None) -> dict:
     kind = params["activityType"]
     with_guide = bool(kind.get("guiaDocente"))
     with_considerations = bool(kind.get("consideraciones"))
+    total_points = params["rubric"]["totalPoints"] if kind.get("puntajePorPregunta") and params.get("rubric") else None
     data = {
         "curso": course,
         "contenido": params["content"],
-        "tipoActividad": {"titulo": kind["titulo"], "descripcion": kind["descripcion"], "instruccionesBase": kind["instrucciones"],
-                          "evaluada": kind["requiereRubrica"]},
+        "tipoActividad": {"titulo": kind["titulo"], "formato": kind.get("formato", "tarea"), "descripcion": kind["descripcion"],
+                          "instruccionesBase": kind["instrucciones"], "evaluada": kind["requiereRubrica"]},
         "modalidad": params["modality"],
         **({"duracionMinutos": params["durationMinutes"]} if params.get("durationMinutes") else {}),
+        **({"puntajeTotal": total_points} if total_points else {}),
         **({"dinamica": {"titulo": params["dynamic"]["titulo"], "descripcion": params["dynamic"]["descripcion"],
                          "instruccionesBase": params["dynamic"]["instrucciones"]}} if params.get("dynamic") else {}),
         **({"personasPorGrupo": params["peoplePerGroup"]} if params.get("peoplePerGroup") else {}),
@@ -72,12 +129,26 @@ def design_activity(course: dict, params: dict) -> dict:
         "incluirGuiaDocente": with_guide,
         "incluirConsideraciones": with_considerations,
     }
-    return run_agent(
-        name="agente-actividades",
-        model_env="ACTIVITY_AGENT_MODEL",
-        role_prompt=ROLE_PROMPT,
-        data=data,
-        validate=lambda raw: validate_activity_output(raw, params["durationMinutes"], with_guide, with_considerations),
-        temperature=0.5,
-        max_tokens=6000,
-    )
+
+    def generate(extra: dict | None = None) -> dict:
+        return run_agent(
+            name="agente-actividades",
+            model_env="ACTIVITY_AGENT_MODEL",
+            role_prompt=ROLE_PROMPT,
+            data={**data, **(extra or {})},
+            validate=lambda raw: validate_activity_output(raw, params["durationMinutes"], kind, params["description"], total_points),
+            temperature=0.5,
+            max_tokens=8000,
+        )
+
+    output = generate()
+    # Las pruebas llevan pauta de corrección: una solución errónea perjudica a los estudiantes, así que siempre se revisan.
+    if review if review is not None else (review_agent.enabled() or bool(kind.get("pauta"))):
+        try:
+            problems = review_agent.review_activity(params, output)
+            if problems:
+                logging.getLogger("agents").info("agente-revisor: %s problemas, se corrige una vez", len(problems))
+                output = generate({"correccionesSolicitadas": problems, "borradorAnterior": output})
+        except (AgentFailed, OutOfScope):
+            logging.getLogger("agents").warning("agente-revisor: sin resultado válido, se conserva el borrador")
+    return output

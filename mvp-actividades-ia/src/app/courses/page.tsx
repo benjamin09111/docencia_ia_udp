@@ -19,7 +19,7 @@ export default async function CoursesPage() {
   return <main className="app-shell">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">A</span><span>Aula</span></div>
-      <div className="user-area"><span>bmorales</span><form action="/api/auth/logout" method="post"><button className="text-button">Salir</button></form></div>
+      <div className="user-area"><span>{session.username}</span><form action="/api/auth/logout" method="post"><button className="text-button">Salir</button></form></div>
     </header>
     <aside className="sidebar">
       <p className="workspace-label">ESPACIO DE TRABAJO</p>

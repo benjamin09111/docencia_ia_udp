@@ -1,0 +1,20 @@
+{
+  "universidad": "Universidad Diego Portales",
+  "facultad": "Facultad de Ingeniería y Ciencias",
+  "logo": "logo_udp.png",
+  "normasPrueba": [
+    "Cada respuesta debe ser justificada con claridad.",
+    "Durante el desarrollo de la prueba no se responde ningún tipo de pregunta.",
+    "Ningún alumno puede salir de la sala durante el desarrollo de la evaluación."
+  ],
+  "articuloPrueba": {
+    "titulo": "DE ACUERDO AL ARTÍCULO 50 DEL REGLAMENTO DE ESTUDIANTES DE PREGRADO",
+    "texto": "“Cualquier conducta de un o una estudiante que vicie o tienda a viciar una actividad o evaluación académica, ya sea que se ejecute antes, durante o luego de su realización, dará origen a una o más de las siguientes sanciones, según la gravedad de la falta cometida: nota mínima (1,0) en la respectiva evaluación; reprobación del curso respectivo; suspensión por un semestre o año académico, o expulsión de la Universidad.”"
+  },
+  "descuentosSugeridos": [
+    {"situacion": "Grupo de más de tres personas o copia entre grupos", "cambio": "Nota 1,0 y derivación según el reglamento de la Facultad"},
+    {"situacion": "Uso de IA generativa u otros medios no autorizados", "cambio": "Nota 1,0 (Art. 55) y eventuales sanciones del Comité de Ética (Arts. 56–63)"},
+    {"situacion": "No se entrega informe", "cambio": "Los criterios del informe valen 0"}
+  ],
+  "versionRubrica": "1.0"
+}

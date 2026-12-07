@@ -4,12 +4,16 @@ MVP independiente para transformar un programa de curso en actividades docentes 
 
 ## Funcionalidades
 
-- Inicio de sesión local.
+- Inicio de sesión con cuentas de docentes (`data/users.json`, contraseñas cifradas con scrypt). Cada docente ve solo sus cursos y actividades. Crear una cuenta: `npm run create-user -- <usuario> <contraseña>` (mínimo 8 caracteres).
 - Carga de PDF/DOCX del programa y creación del curso (extracción determinista, sin IA). **Zona protegida.**
 - **Módulo de actividades** (en la página de cada curso): lista de actividades guardadas con su rúbrica.
   - **Crear**: wizard Tipo → Contenido → Rúbrica (este paso se omite en Recreativa) → agentes → se guarda automáticamente.
   - Cada actividad tiene tres partes separadas: **guía docente** (cómo aplicarla en clase; solo tipos con `guiaDocente: true` en el catálogo, hoy Recreativa; solo en pantalla, no va al PDF), **entregable del estudiante** (habla directo al alumno con todo el material: caso, preguntas, roles…; es lo que se exporta a PDF) y **rúbrica** (si el tipo la requiere; va al PDF). Las actividades del formato anterior se muestran con un aviso para eliminarlas y crearlas de nuevo.
-  - Banderas por tipo en el catálogo: `pideDuracion` (Prueba, Laboratorio, Recreativa: minutos), `pideFechaEntrega` (Tarea, Investigación: fecha y hora; el sistema la agrega al PDF como última instrucción, el agente nunca escribe fechas), `consideraciones` (Tarea: normas como uso de IA o plagio, creadas por el agente según el contexto) y `encabezadoEstudiante` (Prueba: Nombre, RUT y Sección en el PDF; pendiente la plantilla oficial).
+  - **Exportables con plantilla UDP** (logo, «Facultad de Ingeniería y Ciencias», tipografía y espaciado comunes; `agents/activities/pdf_*.py`): **entregable del estudiante** (formato «guía de tarea» con problemas numerados, especificaciones, ejemplos en recuadro, código con numeración y condiciones de entrega; o formato «solemne» con Nombre/Rut, cuadro de puntajes, normas, Art. 50 y partes con puntaje), **rúbrica** (tabla de puntajes con subtotales por grupo, total y «Descuentos y condiciones») y **pauta de corrección** (solo pruebas, exclusiva del docente). Cada uno también en **Word (.docx)**. Los textos institucionales (normas, artículo del reglamento, descuentos habituales) están en `agents/catalog/institution.json`; las fuentes (Liberation Sans/Mono, licencia OFL) y el logo en `agents/assets/`.
+  - **Escala de la rúbrica**: «Nota» (puntaje total y exigencia) o «Décimas» (máximo de 0,1 a 6,0 décimas que se suman a la nota; sin exigencia). Los descuentos y condiciones los escribe el docente (nunca un agente).
+  - **Editar contenido**: el docente corrige el texto a mano sin gastar IA; el servidor revalida todo.
+  - **Tope diario**: `ACTIVITY_DAILY_LIMIT` ejecuciones de agentes por docente y día (por defecto 25; 0 = sin tope).
+  - Banderas por tipo en el catálogo: `pideDuracion` (Prueba, Laboratorio, Recreativa: minutos), `pideFechaEntrega` (Tarea, Investigación: fecha y hora; el sistema la agrega al PDF como última instrucción, el agente nunca escribe fechas), `consideraciones` (Tarea: normas como uso de IA o plagio, creadas por el agente según el contexto) `formato` (`tarea` o `prueba`: plantilla del PDF), `puntajePorPregunta` y `pauta` (Prueba: las partes llevan puntos que suman el total de la rúbrica y cada pregunta lleva su solución modelo, que se revisa con el Agente Revisor).
   - **Ver**: actividad completa + rúbrica, con **Descargar PDF**.
   - **Editar**: reutiliza el paso «Rúbrica» del wizard (precargado); el Agente de Rúbricas regenera la rúbrica y la actividad se mantiene.
   - **Eliminar**.
@@ -24,7 +28,7 @@ cp .env.example .env.local                          # completar SESSION_SECRET y
 npm run dev -- -p 3100
 ```
 
-Abrir `http://localhost:3100` e ingresar con usuario `bmorales` / contraseña `udp2026`.
+Crear al menos una cuenta (`npm run create-user -- <usuario> <contraseña>`), abrir `http://localhost:3100` e ingresar con ella.
 
 Los archivos cargados y la base SQLite (`data/activities.db`) son locales y no se versionan.
 
@@ -51,9 +55,10 @@ Next.js (UI + API)                          Python (agents/)
 
 ```json
 {
-  "puntajeTotal": 40, "exigencia": 60, "puntajeAprobacion": 24,
+  "escala": "nota", "puntajeTotal": 40, "exigencia": 60, "puntajeAprobacion": 24,
   "niveles": [{ "id": "N1", "nombre": "Excelente", "porcentaje": 100 }, { "id": "N2", "nombre": "Insuficiente", "porcentaje": 20 }],
-  "criterios": [{ "id": "c1", "nombre": "…", "descripcion": "…", "puntaje": 12, "descriptores": { "N1": "…", "N2": "…" } }]
+  "criterios": [{ "id": "c1", "nombre": "…", "descripcion": "…", "puntaje": 12, "grupo": "Programa (opcional)", "descriptores": { "N1": "…", "N2": "…" } }],
+  "descuentos": [{ "situacion": "…", "cambio": "…" }]
 }
 ```
 
@@ -67,3 +72,7 @@ npm run test:http        # seguridad HTTP contra el servidor en ejecución (no c
                          #   requiere: TEST_USER, TEST_PASSWORD, TEST_COURSE_ID (y BASE_URL si no es :3100)
 npm run test:live        # agentes reales en OpenRouter frente a intentos de manipulación (cuesta centavos)
 ```
+
+## Modelos de IA
+
+El Agente de Actividades y el Agente de Rúbricas usan `anthropic/claude-haiku-5.5` (respaldo `openai/gpt-5.4-mini`), elegidos con un benchmark de 15 modelos, 321 corridas reales y dos jueces ciegos. Detalle, costos y trade-offs en [docs/informe-modelos.md](docs/informe-modelos.md). Para repetir la comparación: `cd agents && python -m benchmark.run_benchmark generate` (ver el informe, sección 7).

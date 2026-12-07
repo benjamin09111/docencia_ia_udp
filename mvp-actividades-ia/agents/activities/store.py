@@ -23,7 +23,22 @@ def connect(database_path: str) -> sqlite3.Connection:
         )
     """)
     connection.execute("CREATE INDEX IF NOT EXISTS idx_activities_owner_course ON activities (owner, course_id)")
+    connection.execute("CREATE TABLE IF NOT EXISTS usage (owner TEXT NOT NULL, day TEXT NOT NULL, runs INTEGER NOT NULL, "
+                       "PRIMARY KEY (owner, day))")
     return connection
+
+
+def register_run(connection, owner: str, limit: int) -> bool:
+    """Cuenta una ejecución de agentes del día (tope de gasto por docente). False si ya alcanzó el límite.
+    Se confirma al instante: una ejecución que falla en mitad de camino igual cuenta (pudo consumir IA)."""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    row = connection.execute("SELECT runs FROM usage WHERE owner = ? AND day = ?", (owner, day)).fetchone()
+    if row and row["runs"] >= limit:
+        return False
+    connection.execute("INSERT INTO usage (owner, day, runs) VALUES (?, ?, 1) ON CONFLICT(owner, day) DO UPDATE SET runs = runs + 1",
+                       (owner, day))
+    connection.commit()
+    return True
 
 
 def get_course(connection, owner: str, course_id: str):
@@ -59,15 +74,19 @@ def serialize(row, include_document: bool = True) -> dict:
 
 def rubric_params(params: dict, document: dict):
     """Parámetros de rúbrica usados la última vez (para precargar el paso «Rúbrica» al editar)."""
-    if not document.get("rubrica"):
+    rubric_doc = document.get("rubrica")
+    if not rubric_doc:
         return None
     rubric = params.get("rubric") or {}
+    scale = rubric.get("scale", rubric_doc.get("escala", "nota"))
     return {
-        "totalPoints": rubric.get("totalPoints", document["rubrica"]["puntajeTotal"]),
-        "passPercent": rubric.get("passPercent", document["rubrica"]["exigencia"]),
-        "criteriaCount": rubric.get("criteriaCount", len(document["rubrica"]["criterios"])),
-        "levelCount": rubric.get("levelCount", len(document["rubrica"]["niveles"])),
+        "scale": scale,
+        "totalPoints": rubric.get("totalPoints", rubric_doc["puntajeTotal"]),
+        "passPercent": None if scale == "decimas" else rubric.get("passPercent", rubric_doc.get("exigencia")),
+        "criteriaCount": rubric.get("criteriaCount", len(rubric_doc["criterios"])),
+        "levelCount": rubric.get("levelCount", len(rubric_doc["niveles"])),
         "guidance": rubric.get("guidance", ""),
+        "discounts": rubric.get("discounts", rubric_doc.get("descuentos", [])),
     }
 
 
