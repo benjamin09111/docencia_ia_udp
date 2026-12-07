@@ -23,6 +23,10 @@ def model_for(agent_env: str) -> list[str]:
 
 
 def complete(messages: list[dict], model: str, temperature: float, max_tokens: int) -> str:
+    if os.environ.get("AI_POLICY_APPROVED", "").strip() != "1":
+        raise LlmError("La solución de IA no está habilitada por la política institucional.")
+    if not os.environ.get("AI_POLICY_OWNER", "").strip() or not os.environ.get("AI_POLICY_PURPOSE", "").strip():
+        raise LlmError("Falta registrar el propietario y la finalidad institucional del uso de IA.")
     api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not api_key:
         raise LlmError("Falta OPENROUTER_API_KEY en .env.local")

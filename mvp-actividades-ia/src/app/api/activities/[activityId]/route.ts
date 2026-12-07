@@ -18,6 +18,16 @@ export async function GET(request: Request, context: Context) {
   return flowResponse(await runActivityFlow("get", target.owner, { activityId: target.activityId }));
 }
 
+export async function POST(request: Request, context: Context) {
+  const target = await prepare(request, context, true);
+  if (target.error) return target.error;
+  const parsed = await readJson(request, 32_000);
+  if ("error" in parsed) return parsed.error;
+  return flowResponse(await runActivityFlow("regenerate", target.owner, {
+    activityId: target.activityId, request: parsed.body.request,
+  }));
+}
+
 export async function PUT(request: Request, context: Context) {
   const target = await prepare(request, context, true);
   if (target.error) return target.error;

@@ -19,6 +19,7 @@ LIMITS = {
     "levelsMin": 2, "levelsMax": 6, "levelNameMax": 60,
     "rubricGuidanceMax": 1500,
     "peopleMin": 2, "peopleMax": 15,
+    "examQuestionCountMin": 1, "examQuestionCountMax": 10, "examQuestionPromptMax": 800,
     "dueDateMaxDays": 365,
 }
 DUE_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
@@ -110,7 +111,9 @@ def validate_generation_request(payload, course_contents: list[str]) -> dict:
     """Valida todo lo que llega del wizard. `course_contents` proviene de la BD, nunca del cliente."""
     data = as_dict(payload, "solicitud")
     reject_unknown_keys(data, {"courseId", "contentIndex", "activityDescription", "activityTypeId", "dynamicId",
-                               "peoplePerGroup", "modality", "durationMinutes", "dueDate", "rubric"}, "solicitud")
+                               "peoplePerGroup", "modality", "durationMinutes", "dueDate", "genderReviewEnabled",
+                               "clarificationAnswers", "examCreationMode", "examQuestionCount",
+                               "examQuestionPrompts", "rubric"}, "solicitud")
     if not course_contents:
         raise ValidationError("El curso no tiene contenidos identificados para crear actividades.")
     content_index = as_int(data.get("contentIndex"), "contenido", 0, len(course_contents) - 1)
@@ -126,6 +129,28 @@ def validate_generation_request(payload, course_contents: list[str]) -> dict:
     modality = data.get("modality")
     if modality not in MODALITIES:
         raise ValidationError("Selecciona una modalidad válida.")
+    gender_review = data.get("genderReviewEnabled", True)
+    if not isinstance(gender_review, bool):
+        raise ValidationError("«genderReviewEnabled» debe ser verdadero o falso.")
+    mode = data.get("examCreationMode", "general")
+    if mode not in ("general", "detallada"):
+        raise ValidationError("El modo de creación de la prueba no es válido.")
+    count = data.get("examQuestionCount")
+    prompts = data.get("examQuestionPrompts") or []
+    if mode == "detallada":
+        count = as_int(count, "cantidad de preguntas", LIMITS["examQuestionCountMin"], LIMITS["examQuestionCountMax"])
+        prompts = as_list(prompts, "indicaciones de preguntas", count, count)
+        prompts = [safe_user_text(item, f"indicación de la pregunta {index}", LIMITS["examQuestionPromptMax"], 5)
+                   for index, item in enumerate(prompts, start=1)]
+    else:
+        count, prompts = None, []
+    clarification_answers = []
+    for index, item in enumerate(as_list(data.get("clarificationAnswers") or [], "respuestas de aclaración", 0, 3), start=1):
+        answer = as_dict(item, f"respuesta de aclaración {index}")
+        clarification_answers.append({
+            "questionId": clean_text(answer.get("questionId"), "identificador de pregunta", 20, 1, multiline=False),
+            "answer": safe_user_text(answer.get("answer", ""), "respuesta de aclaración", 1000, 0),
+        })
     return {
         "courseId": as_uuid(data.get("courseId"), "curso"),
         "content": clean_text(neutralize(str(course_contents[content_index])[:800]), "contenido", 800, multiline=False),
@@ -138,6 +163,11 @@ def validate_generation_request(payload, course_contents: list[str]) -> dict:
         "modality": modality,
         "durationMinutes": duration,
         "dueDate": due_date,
+        "genderReviewEnabled": gender_review,
+        "examCreationMode": mode if kind["id"] == "prueba_solemne" else "general",
+        "examQuestionCount": count if kind["id"] == "prueba_solemne" else None,
+        "examQuestionPrompts": prompts if kind["id"] == "prueba_solemne" else [],
+        "clarificationAnswers": clarification_answers,
         "rubric": rubric,
     }
 
@@ -146,7 +176,7 @@ def validate_rubric_params(payload) -> dict:
     """Parámetros del paso «Rúbrica» del wizard (también se usan para regenerar la rúbrica de una actividad).
     Escala «nota»: puntaje total y exigencia. Escala «décimas»: máximo de décimas (0,1 a 6,0), sin exigencia."""
     rubric = as_dict(payload, "rúbrica")
-    reject_unknown_keys(rubric, {"scale", "totalPoints", "passPercent", "criteriaCount", "levelCount", "guidance", "discounts"}, "rúbrica")
+    reject_unknown_keys(rubric, {"scale", "totalPoints", "passPercent", "criteriaCount", "levelCount", "guidance", "discounts", "discountsEnabled"}, "rúbrica")
     scale = rubric.get("scale", "nota")
     if scale not in SCALES:
         raise ValidationError("Selecciona una escala válida: nota o décimas.")
@@ -156,18 +186,26 @@ def validate_rubric_params(payload) -> dict:
             raise ValidationError("La escala en décimas no usa nivel de exigencia.")
         pass_percent = None
     else:
-        total = as_int(rubric.get("totalPoints"), "puntaje total", LIMITS["totalPointsMin"], LIMITS["totalPointsMax"])
-        pass_percent = as_int(rubric.get("passPercent"), "nivel de exigencia", LIMITS["passPercentMin"], LIMITS["passPercentMax"])
+        total = as_int(rubric.get("totalPoints", 60), "puntaje total", LIMITS["totalPointsMin"], LIMITS["totalPointsMax"])
+        pass_percent = as_int(rubric.get("passPercent", 50), "nivel de exigencia", LIMITS["passPercentMin"], LIMITS["passPercentMax"])
     guidance = rubric.get("guidance", "")
-    return {
+    # Los registros anteriores no tenían switch: una lista existente conserva su significado.
+    # Los nuevos formularios siempre envían el booleano explícito.
+    discounts_enabled = rubric.get("discountsEnabled", bool(rubric.get("discounts")))
+    if not isinstance(discounts_enabled, bool):
+        raise ValidationError("«discountsEnabled» debe ser verdadero o falso.")
+    result = {
         "scale": scale,
         "totalPoints": total,
         "passPercent": pass_percent,
-        "criteriaCount": as_int(rubric.get("criteriaCount"), "cantidad de criterios", LIMITS["criteriaMin"], LIMITS["criteriaMax"]),
-        "levelCount": as_int(rubric.get("levelCount"), "cantidad de niveles", LIMITS["levelsMin"], LIMITS["levelsMax"]),
+        "criteriaCount": None if rubric.get("criteriaCount") in (None, "") else as_int(rubric.get("criteriaCount"), "cantidad de criterios", LIMITS["criteriaMin"], LIMITS["criteriaMax"]),
+        "levelCount": None if rubric.get("levelCount") in (None, "") else as_int(rubric.get("levelCount"), "cantidad de niveles", LIMITS["levelsMin"], LIMITS["levelsMax"]),
         "guidance": safe_user_text(guidance, "indicaciones para la rúbrica", LIMITS["rubricGuidanceMax"]) if guidance else "",
-        "discounts": validate_discounts(rubric.get("discounts")),
+        "discounts": validate_discounts(rubric.get("discounts")) if discounts_enabled else [],
     }
+    if "discountsEnabled" in rubric:
+        result["discountsEnabled"] = discounts_enabled
+    return result
 
 
 def course_context(course_row) -> dict:

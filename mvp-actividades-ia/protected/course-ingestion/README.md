@@ -4,7 +4,7 @@ Esta carpeta documenta el límite de una funcionalidad validada y congelada.
 
 ## Estado
 
-**LISTA Y PROTEGIDA.** El flujo de carga de PDF/DOCX, extracción determinista con Python y creación del curso en SQLite ya fue probado y no debe modificarse.
+**LISTA Y PROTEGIDA.** El flujo de carga de PDF/DOCX, extracción determinista con Python y creación del curso en Supabase PostgreSQL ya fue probado y no debe modificarse sin autorización explícita.
 
 ## Regla
 

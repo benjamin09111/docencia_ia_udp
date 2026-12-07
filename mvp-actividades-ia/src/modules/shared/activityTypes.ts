@@ -35,14 +35,24 @@ export type GenerationRequest = {
   durationMinutes: number | null;
   /** AAAA-MM-DDTHH:MM (hora local). */
   dueDate: string | null;
+  genderReviewEnabled: boolean;
+  examCreationMode: "general" | "detallada";
+  examQuestionCount: number | null;
+  examQuestionPrompts: string[];
+  clarificationAnswers: ClarificationAnswer[];
   rubric: RubricParams | null;
 };
+
+export type ClarificationQuestion = { id: string; pregunta: string; porQue: string };
+export type ClarificationAnswer = { questionId: string; answer: string };
+export type ClarificationResult = { necesitaAclaraciones: boolean; preguntas: ClarificationQuestion[] };
 
 export type Discount = { situacion: string; cambio: string };
 export type RubricScale = "nota" | "decimas";
 /** En «décimas» totalPoints es el máximo de décimas que se suma a la nota y no hay exigencia (passPercent = null). */
 export type RubricParams = {
-  scale: RubricScale; totalPoints: number; passPercent: number | null; criteriaCount: number; levelCount: number; guidance: string; discounts: Discount[];
+  scale: RubricScale; totalPoints: number; passPercent: number | null; criteriaCount: number | null; levelCount: number | null;
+  guidance: string; discounts: Discount[]; discountsEnabled?: boolean;
 };
 
 export type ActivityStep = { paso: number; titulo: string; descripcion: string; minutos: number };
@@ -61,6 +71,7 @@ export type ActivityRubric = {
   escala?: RubricScale; puntajeTotal: number; exigencia: number | null; puntajeAprobacion: number | null;
   niveles: RubricLevel[]; criterios: RubricCriterion[]; descuentos?: Discount[];
 };
+export type GenderFeedback = { enabled: boolean; hallazgos: string[]; correcciones: string[] };
 
 /** Tres partes separadas: guía docente (solo pantalla), entregable del estudiante (PDF) y rúbrica. */
 export type ActivityDocument = {
@@ -75,7 +86,16 @@ export type ActivityDocument = {
   entregable?: StudentHandout;
   /** null en actividades que no se califican (Recreativa). */
   rubrica: ActivityRubric | null;
+  genderFeedback?: GenderFeedback;
 };
 
 export type ActivitySummary = { id: string; courseId: string; title: string; createdAt: string; updatedAt: string };
-export type StoredActivity = ActivitySummary & { document: ActivityDocument; rubricParams: RubricParams | null };
+export type ActivityWizardParams = {
+  contentIndex: number | null; description: string | null; activityTypeId: string | null; dynamicId: string | null;
+  peoplePerGroup: number | null; modality: string | null; durationMinutes: number | null; dueDate: string | null;
+  genderReviewEnabled: boolean;
+  examCreationMode: "general" | "detallada"; examQuestionCount: number | null; examQuestionPrompts: string[];
+};
+export type StoredActivity = ActivitySummary & {
+  document: ActivityDocument; rubricParams: RubricParams | null; wizardParams: ActivityWizardParams;
+};

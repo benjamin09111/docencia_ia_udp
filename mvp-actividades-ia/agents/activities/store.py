@@ -1,127 +1,156 @@
-"""Persistencia de actividades en SQLite. La tabla `courses` (zona protegida) solo se lee."""
-import json
-import sqlite3
-import uuid
+"""Persistencia PostgreSQL/Supabase de cursos y actividades.
+
+La conexión se obtiene exclusivamente de DATABASE_URL. Los documentos grandes y
+los parámetros variables se almacenan como jsonb; el backend mantiene el control
+de propietario en cada consulta.
+"""
+import os
 from datetime import datetime, timezone
-from pathlib import Path
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 
-def connect(database_path: str) -> sqlite3.Connection:
-    Path(database_path).parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS activities (
-            id TEXT PRIMARY KEY,
-            owner TEXT NOT NULL,
-            course_id TEXT NOT NULL,
-            title TEXT NOT NULL,
-            params TEXT NOT NULL,
-            document TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL
-        )
-    """)
-    connection.execute("CREATE INDEX IF NOT EXISTS idx_activities_owner_course ON activities (owner, course_id)")
-    connection.execute("CREATE TABLE IF NOT EXISTS usage (owner TEXT NOT NULL, day TEXT NOT NULL, runs INTEGER NOT NULL, "
-                       "PRIMARY KEY (owner, day))")
-    return connection
+def connect(_legacy_database_path=None):
+    database_url = os.environ.get("DATABASE_URL", "").strip()
+    if not database_url:
+        raise RuntimeError("Falta configurar DATABASE_URL para Supabase.")
+    return psycopg.connect(database_url, row_factory=dict_row)
 
 
 def register_run(connection, owner: str, limit: int) -> bool:
-    """Cuenta una ejecución de agentes del día (tope de gasto por docente). False si ya alcanzó el límite.
-    Se confirma al instante: una ejecución que falla en mitad de camino igual cuenta (pudo consumir IA)."""
-    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    row = connection.execute("SELECT runs FROM usage WHERE owner = ? AND day = ?", (owner, day)).fetchone()
-    if row and row["runs"] >= limit:
-        return False
-    connection.execute("INSERT INTO usage (owner, day, runs) VALUES (?, ?, 1) ON CONFLICT(owner, day) DO UPDATE SET runs = runs + 1",
-                       (owner, day))
+    day = datetime.now(timezone.utc).date()
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT runs FROM ai_usage WHERE owner = %s AND usage_day = %s FOR UPDATE", (owner, day))
+        row = cursor.fetchone()
+        if row and row["runs"] >= limit:
+            return False
+        cursor.execute(
+            """INSERT INTO ai_usage (owner, usage_day, runs) VALUES (%s, %s, 1)
+               ON CONFLICT (owner, usage_day) DO UPDATE SET runs = ai_usage.runs + 1""",
+            (owner, day),
+        )
     connection.commit()
     return True
 
 
 def get_course(connection, owner: str, course_id: str):
-    """Lectura de solo lectura del curso; siempre filtrada por dueño."""
-    try:
-        row = connection.execute("SELECT id, name, code, description, contents FROM courses WHERE id = ? AND owner = ?",
-                                 (course_id, owner)).fetchone()
-    except sqlite3.OperationalError:
-        return None  # Aún no existe la tabla de cursos.
-    return row
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """SELECT id::text, name, code, description, contents
+               FROM courses WHERE id = %s AND owner = %s""",
+            (course_id, owner),
+        )
+        return cursor.fetchone()
 
 
 def course_contents(row) -> list[str]:
-    try:
-        contents = json.loads(row["contents"] or "[]")
-    except json.JSONDecodeError:
-        return []
+    contents = row.get("contents") if row else []
     return [str(item) for item in contents if str(item).strip()] if isinstance(contents, list) else []
 
 
-def now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
 def serialize(row, include_document: bool = True) -> dict:
-    result = {"id": row["id"], "courseId": row["course_id"], "title": row["title"],
-              "createdAt": row["created_at"], "updatedAt": row["updated_at"]}
+    result = {
+        "id": str(row["id"]), "courseId": str(row["course_id"]), "title": row["title"],
+        "createdAt": row["created_at"].isoformat(), "updatedAt": row["updated_at"].isoformat(),
+    }
     if include_document:
-        result["document"] = json.loads(row["document"])
-        result["rubricParams"] = rubric_params(json.loads(row["params"]), result["document"])
+        document, params = row["document"], row["params"]
+        result["document"] = document
+        result["rubricParams"] = rubric_params(params, document)
+        result["wizardParams"] = wizard_params(params)
     return result
 
 
 def rubric_params(params: dict, document: dict):
-    """Parámetros de rúbrica usados la última vez (para precargar el paso «Rúbrica» al editar)."""
     rubric_doc = document.get("rubrica")
     if not rubric_doc:
         return None
     rubric = params.get("rubric") or {}
     scale = rubric.get("scale", rubric_doc.get("escala", "nota"))
-    return {
-        "scale": scale,
-        "totalPoints": rubric.get("totalPoints", rubric_doc["puntajeTotal"]),
+    result = {
+        "scale": scale, "totalPoints": rubric.get("totalPoints", rubric_doc["puntajeTotal"]),
         "passPercent": None if scale == "decimas" else rubric.get("passPercent", rubric_doc.get("exigencia")),
         "criteriaCount": rubric.get("criteriaCount", len(rubric_doc["criterios"])),
         "levelCount": rubric.get("levelCount", len(rubric_doc["niveles"])),
-        "guidance": rubric.get("guidance", ""),
-        "discounts": rubric.get("discounts", rubric_doc.get("descuentos", [])),
+        "guidance": rubric.get("guidance", ""), "discounts": rubric.get("discounts", rubric_doc.get("descuentos", [])),
     }
+    if "discountsEnabled" in rubric:
+        result["discountsEnabled"] = bool(rubric["discountsEnabled"])
+    return result
+
+
+def wizard_params(params: dict):
+    return {key: params.get(key) for key in (
+        "contentIndex", "description", "activityTypeId", "dynamicId", "peoplePerGroup",
+        "modality", "durationMinutes", "dueDate", "genderReviewEnabled",
+        "examCreationMode", "examQuestionCount", "examQuestionPrompts",
+    )}
 
 
 def insert_activity(connection, owner: str, course_id: str, params: dict, document: dict) -> dict:
-    activity_id, timestamp = str(uuid.uuid4()), now()
-    connection.execute("INSERT INTO activities (id, owner, course_id, title, params, document, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                       (activity_id, owner, course_id, document["actividad"]["titulo"], json.dumps(params, ensure_ascii=False),
-                        json.dumps(document, ensure_ascii=False), timestamp, timestamp))
-    return find_activity(connection, owner, activity_id)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """INSERT INTO activities (owner, course_id, title, params, document)
+               VALUES (%s, %s, %s, %s, %s) RETURNING id""",
+            (owner, course_id, document["actividad"]["titulo"], Jsonb(params), Jsonb(document)),
+        )
+        activity_id = cursor.fetchone()["id"]
+    connection.commit()
+    return find_activity(connection, owner, str(activity_id))
 
 
 def find_activity(connection, owner: str, activity_id: str):
-    row = connection.execute("SELECT * FROM activities WHERE id = ? AND owner = ?", (activity_id, owner)).fetchone()
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """SELECT id, course_id, title, created_at, updated_at, params, document
+               FROM activities WHERE id = %s AND owner = %s""",
+            (activity_id, owner),
+        )
+        row = cursor.fetchone()
     return serialize(row) if row else None
 
 
 def list_activities(connection, owner: str, course_id: str) -> list[dict]:
-    rows = connection.execute("SELECT * FROM activities WHERE owner = ? AND course_id = ? ORDER BY created_at DESC",
-                              (owner, course_id)).fetchall()
-    return [serialize(row, include_document=False) for row in rows]
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """SELECT id, course_id, title, created_at, updated_at
+               FROM activities WHERE owner = %s AND course_id = %s ORDER BY created_at DESC""",
+            (owner, course_id),
+        )
+        return [serialize(row, include_document=False) for row in cursor.fetchall()]
 
 
 def update_activity(connection, owner: str, activity_id: str, document: dict, params=None):
-    cursor = connection.execute("UPDATE activities SET title = ?, document = ?, updated_at = ? WHERE id = ? AND owner = ?",
-                                (document["actividad"]["titulo"], json.dumps(document, ensure_ascii=False), now(), activity_id, owner))
-    if params is not None and cursor.rowcount:
-        connection.execute("UPDATE activities SET params = ? WHERE id = ? AND owner = ?",
-                           (json.dumps(params, ensure_ascii=False), activity_id, owner))
-    return find_activity(connection, owner, activity_id) if cursor.rowcount else None
+    with connection.cursor() as cursor:
+        if params is None:
+            cursor.execute(
+                """UPDATE activities SET title = %s, document = %s, updated_at = now()
+                   WHERE id = %s AND owner = %s RETURNING id, course_id, title, created_at, updated_at, params, document""",
+                (document["actividad"]["titulo"], Jsonb(document), activity_id, owner),
+            )
+        else:
+            cursor.execute(
+                """UPDATE activities SET title = %s, document = %s, params = %s, updated_at = now()
+                   WHERE id = %s AND owner = %s RETURNING id, course_id, title, created_at, updated_at, params, document""",
+                (document["actividad"]["titulo"], Jsonb(document), Jsonb(params), activity_id, owner),
+            )
+        row = cursor.fetchone()
+    connection.commit()
+    return serialize(row) if row else None
 
 
 def stored_params(connection, owner: str, activity_id: str) -> dict:
-    row = connection.execute("SELECT params FROM activities WHERE id = ? AND owner = ?", (activity_id, owner)).fetchone()
-    return json.loads(row["params"]) if row else {}
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT params FROM activities WHERE id = %s AND owner = %s", (activity_id, owner))
+        row = cursor.fetchone()
+    return row["params"] if row else {}
 
 
 def delete_activity(connection, owner: str, activity_id: str) -> bool:
-    return connection.execute("DELETE FROM activities WHERE id = ? AND owner = ?", (activity_id, owner)).rowcount > 0
+    with connection.cursor() as cursor:
+        cursor.execute("DELETE FROM activities WHERE id = %s AND owner = %s", (activity_id, owner))
+        deleted = cursor.rowcount > 0
+    connection.commit()
+    return deleted

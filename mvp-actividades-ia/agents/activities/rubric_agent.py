@@ -1,6 +1,7 @@
 """Agente de Rúbricas: construye la rúbrica analítica de una actividad ya diseñada por el Agente de Actividades."""
 from .agent_base import run_agent
 from .guards import neutralize
+from .pdf_base import INSTITUTION
 from .schemas import validate_rubric_output
 
 ROLE_PROMPT = """
@@ -9,11 +10,13 @@ TU ÚNICA TAREA: construir una rúbrica analítica para evaluar la actividad ent
 rúbricas de la Universidad Diego Portales: criterios concretos y descriptores que nombran lo que se ve (o falta) en el trabajo.
 
 Reglas obligatorias (las fija el docente, no las cambias):
-- Exactamente "cantidadNiveles" niveles de desempeño, ordenados del más alto al más bajo, con nombres claros
+- Si "cantidadNiveles" está definido, crea exactamente esa cantidad de niveles; si está vacío, elige la cantidad más
+  adecuada para la actividad. En ambos casos ordénalos del más alto al más bajo, con nombres claros
   y distintos (por ejemplo "Logrado", "Mayormente logrado", "Parcialmente logrado", "No logrado"). El primero vale
   "porcentaje": 100 y los siguientes porcentajes estrictamente menores (referencia con 4 niveles: 100, 70, 30, 0).
   Sus id son "N1", "N2", ... en ese mismo orden.
-- Exactamente "cantidadCriterios" criterios, cada uno evaluable de forma independiente y alineado al objetivo
+- Si "cantidadCriterios" está definido, crea exactamente esa cantidad de criterios; si está vacío, elige la cantidad
+  más adecuada para la actividad. Cada criterio debe ser evaluable de forma independiente y alineado al objetivo
   y a lo que el estudiante debe entregar según el entregable. Entre todos cubren TODAS las partes del entregable
   (cada problema, pregunta, documento o producto que se pide); ninguno evalúa algo que la actividad no pidió.
 - Los "puntaje" de los criterios suman EXACTAMENTE "puntajeTotal". Ningún criterio vale más de la mitad del total.
@@ -81,10 +84,15 @@ def design_rubric(course: dict, params: dict, activity: dict, handout: dict) -> 
             **({"puntajesPorParte": parts} if parts else {}),
         },
         "escala": rubric.get("scale", "nota"),
-        "cantidadCriterios": rubric["criteriaCount"],
+        "cantidadCriterios": rubric["criteriaCount"] or "a criterio del agente",
         "puntajeTotal": rubric["totalPoints"],
-        "cantidadNiveles": rubric["levelCount"],
+        "cantidadNiveles": rubric["levelCount"] or "a criterio del agente",
         "indicacionesDocente": rubric["guidance"] or "Sin indicaciones adicionales.",
+        "descuentos": {
+            "habilitados": bool(rubric.get("discountsEnabled", False)),
+            "indicacionesDocente": rubric.get("discounts", []),
+            "referenciasInstitucionales": INSTITUTION.get("descuentosSugeridos", []),
+        },
     }
     return run_agent(
         name="agente-rubricas",

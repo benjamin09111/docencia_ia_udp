@@ -1,13 +1,14 @@
-"""Utilidades de prueba: base SQLite temporal, LLM simulado y solicitudes válidas."""
+"""Utilidades de prueba: fixture temporal en Supabase, LLM simulado y solicitudes válidas."""
 import json
 import os
-import sqlite3
 import sys
-import tempfile
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
+import unittest
 from unittest import mock
+import psycopg
+from psycopg.types.json import Jsonb
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -15,17 +16,24 @@ COURSE_ID = str(uuid.uuid4())
 OWNER = "bmorales"
 CONTENTS = ["Introducción a metodologías ágiles", "Scrum: roles, eventos y artefactos", "Kanban y flujo continuo"]
 TEST_ENV = {"OPENROUTER_API_KEY": "test-key-no-real", "ACTIVITY_AGENT_MODEL": "modelo/actividades",
-            "RUBRIC_AGENT_MODEL": "modelo/rubricas", "FALLBACK_AGENT_MODEL": "modelo/respaldo"}
+            "RUBRIC_AGENT_MODEL": "modelo/rubricas", "FALLBACK_AGENT_MODEL": "modelo/respaldo",
+            "GENDER_REVIEW": "0"}
 
 
 def temp_database(description="Curso sandbox de pruebas.") -> str:
-    """Crea una base temporal (fuera de data/) con un curso de prueba del dueño OWNER."""
-    path = os.path.join(tempfile.mkdtemp(prefix="actividades-test-"), "test.db")
-    with sqlite3.connect(path) as connection:
-        connection.execute("CREATE TABLE courses (id TEXT PRIMARY KEY, owner TEXT, name TEXT, code TEXT, description TEXT, contents TEXT)")
-        connection.execute("INSERT INTO courses VALUES (?, ?, ?, ?, ?, ?)",
-                           (COURSE_ID, OWNER, "Gestión de Proyectos de Software", "CIT0000", description, json.dumps(CONTENTS)))
-    return path
+    """Crea/reemplaza el curso sandbox en el Supabase configurado."""
+    database_url = os.environ.get("DATABASE_URL", "").strip()
+    if not database_url:
+        raise unittest.SkipTest("Configura DATABASE_URL y aplica la migración para ejecutar pruebas de integración.")
+    with psycopg.connect(database_url) as connection:
+        connection.execute("DELETE FROM courses WHERE id = %s", (COURSE_ID,))
+        connection.execute(
+            """INSERT INTO courses (id, owner, name, code, description, source_name, contents)
+               VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+            (COURSE_ID, OWNER, "Gestión de Proyectos de Software", "CIT0000", description,
+             "test-programa.pdf", Jsonb(CONTENTS)),
+        )
+    return database_url
 
 
 FUTURE_DUE_DATE = (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%dT23:59")

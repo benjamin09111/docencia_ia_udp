@@ -1,48 +1,108 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
-import type { StoredActivity, WizardOptions } from "../shared/activityTypes";
-import { ContentStep, TypeStep } from "./ContentAndTypeSteps";
+import { useCallback, useEffect, useState } from "react";
+import type { ClarificationResult, StoredActivity, WizardOptions } from "../shared/activityTypes";
+import { ContentStep, DynamicStep, TypeStep } from "./ContentAndTypeSteps";
+import { ClarificationStep } from "./ClarificationStep";
 import { RubricStep } from "./RubricStep";
-import { emptyDraft, stepError, toRequest, type WizardDraft } from "./wizardState";
+import { ReviewStep } from "./ReviewStep";
+import { emptyDraft, stepError, toRequest, type WizardDraft, type WizardStep } from "./wizardState";
 
-export function ActivityWizard({ options }: { options: WizardOptions }) {
+type Props = { options: WizardOptions; activityId?: string; initialDraft?: WizardDraft };
+
+export function ActivityWizard({ options, activityId, initialDraft = emptyDraft }: Props) {
   const router = useRouter();
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<WizardDraft>(emptyDraft);
+  const [draft, setDraft] = useState<WizardDraft>(initialDraft);
   const [error, setError] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [reviewActivity, setReviewActivity] = useState<StoredActivity | null>(null);
+  const [clarifications, setClarifications] = useState<ClarificationResult | null>(null);
   const update = useCallback((patch: Partial<WizardDraft>) => setDraft((current) => ({ ...current, ...patch })), []);
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [step]);
   const selectedType = options.activityTypes.find((type) => type.id === draft.activityTypeId);
   const withRubric = selectedType?.requiereRubrica ?? true;
-  const steps = withRubric ? ["1. Tipo de actividad", "2. Contenido", "3. Rúbrica"] : ["1. Tipo de actividad", "2. Contenido"];
+  const hasDynamic = selectedType?.id === "recreativa";
+  const stepKinds: (WizardStep | "clarifications")[] = ["type", ...(hasDynamic ? ["dynamic" as const] : []), "content", ...(withRubric ? ["rubric" as const] : []), "clarifications", "review"];
+  const steps = ["Tipo de actividad", ...(hasDynamic ? ["Dinámica"] : []), "Contenido", ...(withRubric ? ["Rúbrica"] : []), "Precisiones", "Revisión"];
+  const currentStep = stepKinds[step];
   const lastStep = steps.length - 1;
 
-  function next() {
-    const message = stepError(step, draft, selectedType);
-    setError(message);
-    if (!message) setStep((current) => current + 1);
-  }
-
-  async function generate() {
-    const message = stepError(step, draft, selectedType);
-    setError(message);
-    if (message || !selectedType) return;
+  async function prepareReview(answers = draft.clarificationAnswers, stepAdvance = 1) {
+    if (!selectedType) return;
     setIsGenerating(true);
+    setError("");
     try {
-      const response = await fetch("/api/activities", {
+      const response = await fetch(activityId ? `/api/activities/${activityId}` : "/api/activities", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ request: toRequest(options.course.id, { ...draft, clarificationAnswers: answers }, selectedType) }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "No se pudo generar la propuesta.");
+      setReviewActivity(body as StoredActivity);
+      setStep((current) => current + stepAdvance);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "No se pudo generar la propuesta.");
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  async function askClarifications() {
+    if (!selectedType) return;
+    setIsGenerating(true);
+    setError("");
+    try {
+      const response = await fetch("/api/activities/clarify", {
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ request: toRequest(options.course.id, draft, selectedType) }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "No se pudo generar la actividad.");
-      router.push(`/courses/${options.course.id}/activities/${(body as StoredActivity).id}`);
+      if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "No se pudieron revisar las precisiones.");
+      const result = body as ClarificationResult;
+      setClarifications(result);
+      if (!result.preguntas.length) {
+        await prepareReview(draft.clarificationAnswers, 2);
+      } else {
+        setStep((current) => current + 1);
+        setIsGenerating(false);
+      }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "No se pudo generar la actividad.");
+      setError(failure instanceof Error ? failure.message : "No se pudieron revisar las precisiones.");
       setIsGenerating(false);
     }
+  }
+
+  function next() {
+    const message = stepError(currentStep, draft, selectedType);
+    setError(message);
+    if (message) return;
+    if (stepKinds[step + 1] === "clarifications") void askClarifications();
+    else setStep((current) => current + 1);
+  }
+
+  function goToPreviousStep(target: number) {
+    if (target >= step || isGenerating) return;
+    setError("");
+    setStep(Math.max(0, target));
+  }
+
+  function previous() {
+    if (step === 0 || isGenerating) return;
+    setError("");
+    setStep((current) => Math.max(0, current - 1));
+  }
+
+  function confirmReview() {
+    if (reviewActivity) router.push(`/courses/${options.course.id}/activities/${reviewActivity.id}`);
+  }
+
+  function submitClarifications() {
+    void prepareReview();
   }
 
   if (!options.course.contents.length) {
@@ -51,24 +111,33 @@ export function ActivityWizard({ options }: { options: WizardOptions }) {
 
   return <>
     <ol className="wizard-steps">{steps.map((label, index) =>
-      <li key={label} className={index === step ? "current" : index < step ? "done" : ""}>{label}</li>)}</ol>
+      <li key={label} className={index === step ? "current" : index < step ? "done" : ""}>
+        {index < step
+          ? <button className="wizard-step-button" type="button" onClick={() => goToPreviousStep(index)}
+              aria-label={`Volver a ${label}`}>{label}</button>
+          : label}
+      </li>)}</ol>
     <div className="activity-card">
-      {step === 0 && <TypeStep draft={draft} update={update} options={options} />}
-      {step === 1 && <ContentStep draft={draft} update={update} options={options} type={selectedType} />}
-      {step === 2 && withRubric && <RubricStep draft={draft} update={update} limits={options.limits} suggested={options.suggestedDiscounts} />}
+      {currentStep === "type" && <TypeStep draft={draft} update={update} options={options} />}
+      {currentStep === "dynamic" && <DynamicStep draft={draft} update={update} options={options} />}
+      {currentStep === "content" && <ContentStep draft={draft} update={update} options={options} type={selectedType} />}
+      {currentStep === "rubric" && <RubricStep draft={draft} update={update} limits={options.limits} />}
+      {currentStep === "clarifications" && clarifications && <ClarificationStep questions={clarifications.preguntas}
+        answers={draft.clarificationAnswers} onChange={(clarificationAnswers) => update({ clarificationAnswers })}
+        onSubmit={submitClarifications} onSkip={() => { update({ clarificationAnswers: [] }); void prepareReview([]); }} busy={isGenerating} />}
+      {currentStep === "review" && reviewActivity && <ReviewStep activity={reviewActivity} onSaved={setReviewActivity} />}
       {error && <p className="notice error" role="alert">{error}</p>}
       <div className="wizard-actions">
-        <button className="button secondary" onClick={() => { setError(""); setStep((current) => current - 1); }} disabled={step === 0 || isGenerating}>Anterior</button>
-        {step < lastStep
-          ? <button className="button primary" onClick={next}>Siguiente</button>
-          : <button className="button primary" onClick={generate} disabled={isGenerating}>
-            {isGenerating ? "Generando…" : withRubric ? "Generar actividad y rúbrica" : "Generar actividad"}</button>}
+        <button type="button" className="button secondary" onClick={previous} disabled={step === 0 || isGenerating}>Anterior</button>
+        {currentStep === "review"
+          ? <button type="button" className="button primary" onClick={confirmReview} disabled={!reviewActivity}>Confirmar y abrir actividad</button>
+          : step < lastStep
+          ? <button type="button" className="button primary" onClick={next}>Siguiente</button>
+          : null}
       </div>
       {isGenerating && <div className="generation-status" role="status">
         <div className="loading-track"><span /></div>
-        <span>{withRubric
-          ? "El Agente de Actividades diseña la actividad y luego el Agente de Rúbricas construye la rúbrica. Puede tardar hasta un minuto."
-          : "El Agente de Actividades está diseñando la actividad."}</span>
+        <span>{currentStep === "clarifications" ? "Analizando si falta alguna precisión antes de generar." : "Los agentes están generando la propuesta para la etapa de Revisión."}</span>
       </div>}
     </div>
   </>;

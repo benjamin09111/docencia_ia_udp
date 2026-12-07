@@ -23,14 +23,17 @@ MVP independiente para transformar un programa de curso en actividades docentes 
 ```bash
 cd mvp-actividades-ia
 npm install
-python -m pip install -r agents/requirements.txt   # pypdf y fpdf2
-cp .env.example .env.local                          # completar SESSION_SECRET y OPENROUTER_API_KEY
+python -m pip install -r agents/requirements.txt   # pypdf, fpdf2, python-docx y psycopg
+cp .env.example .env.local                          # completar DATABASE_URL, SESSION_SECRET y OPENROUTER_API_KEY
 npm run dev -- -p 3100
 ```
 
 Crear al menos una cuenta (`npm run create-user -- <usuario> <contraseña>`), abrir `http://localhost:3100` e ingresar con ella.
 
-Los archivos cargados y la base SQLite (`data/activities.db`) son locales y no se versionan.
+La persistencia se realiza en Supabase PostgreSQL. Los campos variables de cursos
+y actividades se almacenan en columnas `jsonb`; `DATABASE_URL` nunca se versiona.
+Aplica `supabase/migrations/20261207_initial_schema.sql` en el SQL Editor de
+Supabase antes de iniciar la aplicación.
 
 ## Arquitectura del módulo de actividades
 
@@ -41,7 +44,7 @@ Next.js (UI + API)                          Python (agents/)
   modalidad, duración, rúbrica                               ├─ activity_agent.py  Agente de Actividades
                                                              ├─ rubric_agent.py    Agente de Rúbricas (recibe la actividad)
 /courses/[id]/activities/[aid]  ◄── GET/PUT/DELETE ──────    ├─ schemas.py     esquema estricto + totales calculados
-  editor + "Exportar PDF"       ◄── GET …/pdf ──────────     ├─ store.py       SQLite (tabla activities)
+  editor + "Exportar PDF"       ◄── GET …/pdf ──────────     ├─ store.py       Supabase PostgreSQL (JSONB)
                                                              └─ pdf_export.py  PDF (fpdf2)
 ```
 

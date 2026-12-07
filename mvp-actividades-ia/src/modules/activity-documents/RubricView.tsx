@@ -32,8 +32,8 @@ export function RubricSection({ rubric, number }: { rubric: ActivityRubric; numb
     </table>
     {rubric.descuentos && rubric.descuentos.length > 0 && <>
       <h2>Descuentos y condiciones</h2>
-      <table className="rubric-table"><thead><tr><th>Situación</th><th>Cambios en la nota</th></tr></thead>
-        <tbody>{rubric.descuentos.map((item, index) => <tr key={index}><td>{item.situacion}</td><td>{item.cambio}</td></tr>)}</tbody></table></>}
+      <table className="rubric-table"><thead><tr><th>Situación</th>{rubric.descuentos.some((item) => item.cambio) && <th>Cambios en la nota</th>}</tr></thead>
+        <tbody>{rubric.descuentos.map((item, index) => <tr key={index}><td>{item.situacion}</td>{rubric.descuentos?.some((row) => row.cambio) && <td>{item.cambio}</td>}</tr>)}</tbody></table></>}
   </section>;
 }
 

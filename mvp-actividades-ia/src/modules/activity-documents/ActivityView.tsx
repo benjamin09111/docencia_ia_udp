@@ -22,7 +22,8 @@ export function ActivityView({ activity }: { activity: StoredActivity }) {
       <p className="notice error">Esta actividad se creó con el formato anterior (sin guía docente ni entregable separados). Elimínala y créala de nuevo.</p>
       <ActivityActions activityId={activity.id} courseId={activity.courseId} hasRubric={false} legacy />
     </div> : <>
-      <p className="type-hint" role="note">Contenido generado con IA: revísalo antes de usarlo en clase, sobre todo el código, los ejemplos y la pauta de corrección.
+      <p className="type-hint" role="note">Contenido generado o apoyado por IA: la persona responsable debe revisarlo,
+        corregirlo y aprobarlo antes de usarlo en clase, sobre todo el código, los ejemplos y la pauta de corrección.
         Puedes corregirlo con «Editar contenido».</p>
       {guiaDocente && <TeacherGuideSection guide={guiaDocente} />}
       <StudentHandoutSection handout={entregable} objective={actividad.objetivo} number={handoutNumber}

@@ -17,7 +17,9 @@ export default async function NewActivityPage({ params }: { params: Promise<{ co
     { label: "Actividades", href: `/courses/${course.id}/activities` }, { label: "Nueva" }]}>
     <span className="eyebrow">NUEVA ACTIVIDAD</span>
     <h1>Crear actividad con agentes</h1>
-    <p>Define cada parámetro. El Agente de Actividades diseña la actividad y el Agente de Rúbricas construye su rúbrica.</p>
+    <p>Define cada parámetro. Los agentes generan una propuesta que debe ser revisada y aprobada
+      por la persona responsable antes de publicarse o aplicarse. El Agente de Actividades diseña
+      la actividad y el Agente de Rúbricas construye su rúbrica.</p>
     <ActivityWizard options={options.data} />
   </ActivityShell>;
 }

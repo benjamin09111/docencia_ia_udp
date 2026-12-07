@@ -21,9 +21,11 @@ export async function CourseActivitiesPanel({ courseId, owner }: { courseId: str
       <tbody>{activities.map((activity) => <tr key={activity.id}>
         <td><Link href={`/courses/${courseId}/activities/${activity.id}`}><strong>{activity.title}</strong></Link></td>
         <td>{format.format(new Date(activity.updatedAt))}</td>
-        <td className="row-actions">
-          <Link className="table-link" href={`/courses/${courseId}/activities/${activity.id}`}>Ver ›</Link>
-          <a className="table-link" href={`/api/activities/${activity.id}/pdf`}>PDF</a>
+          <td className="row-actions">
+           <Link className="table-link" href={`/courses/${courseId}/activities/${activity.id}`}>Ver ›</Link>
+           <a className="table-link" href={`/api/activities/${activity.id}/pdf`}>PDF</a>
+           <a className="table-link" href={`/api/activities/${activity.id}/pdf?format=docx`}>Word</a>
+           <Link className="table-link" href={`/courses/${courseId}/activities/${activity.id}/edit`}>Editar</Link>
         </td>
       </tr>)}</tbody>
     </table>}

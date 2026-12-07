@@ -103,8 +103,10 @@ def validate_discounts(raw) -> list[dict]:
     result = []
     for number, item in enumerate(as_list(raw or [], "descuentos y condiciones", 0, 6), start=1):
         row = as_dict(item, f"descuento {number}")
-        result.append({"situacion": safe_user_text(row.get("situacion"), f"situación {number}", 140, 3, multiline=False),
-                       "cambio": safe_user_text(row.get("cambio"), f"cambio en la nota {number}", 240, 3, multiline=False)})
+        if not str(row.get("situacion", "")).strip() and not str(row.get("cambio", "")).strip():
+            continue
+        result.append({"situacion": safe_user_text(row.get("situacion"), f"situación {number}", 240, 3, multiline=False),
+                       "cambio": safe_user_text(row.get("cambio", ""), f"cambio en la nota {number}", 240, 0, multiline=False)})
     return result
 
 

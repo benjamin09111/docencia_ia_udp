@@ -2,20 +2,20 @@ import "server-only";
 import { spawn } from "child_process";
 import path from "path";
 
-export type FlowCommand = "wizard-options" | "generate" | "list" | "get" | "update" | "regenerate-rubric" | "delete" | "export-pdf";
+export type FlowCommand = "wizard-options" | "clarify" | "generate" | "regenerate" | "list" | "get" | "update" | "regenerate-rubric" | "delete" | "export-pdf";
 export type FlowErrorCode = "validation" | "not_found" | "out_of_scope" | "agent_failed" | "internal";
 export type FlowResult<T> = { ok: true; data: T } | { ok: false; code: FlowErrorCode; message: string };
 
 const appRoot = process.cwd();
 const scriptPath = path.join(appRoot, "agents", "activity_flow.py");
-const databasePath = path.join(appRoot, "data", "activities.db");
 const timeouts: Partial<Record<FlowCommand, number>> = { generate: 240_000, "regenerate-rubric": 150_000, "export-pdf": 30_000 };
 const maxOutputBytes = 8_000_000;
 
 // Solo estas variables llegan al proceso de agentes (nunca SESSION_SECRET ni otras credenciales).
 const forwardedEnv = ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "TEMP", "TMP", "HOME", "USERPROFILE", "APPDATA",
   "LOCALAPPDATA", "OPENROUTER_API_KEY", "ACTIVITY_AGENT_MODEL", "RUBRIC_AGENT_MODEL", "FALLBACK_AGENT_MODEL", "AGENT_TIMEOUT_SECONDS",
-  "ACTIVITY_REVIEW", "REVIEW_AGENT_MODEL", "ACTIVITY_DAILY_LIMIT"];
+  "ACTIVITY_REVIEW", "REVIEW_AGENT_MODEL", "GENDER_REVIEW", "GENDER_AGENT_MODEL",
+  "AI_POLICY_APPROVED", "AI_POLICY_OWNER", "AI_POLICY_PURPOSE", "DATABASE_URL", "ACTIVITY_DAILY_LIMIT"];
 
 function agentEnv() {
   const env: Record<string, string> = { PYTHONIOENCODING: "utf-8", PYTHONDONTWRITEBYTECODE: "1" };
@@ -28,34 +28,64 @@ function agentEnv() {
 
 const internalError: FlowResult<never> = { ok: false, code: "internal", message: "No se pudo procesar la solicitud en este momento." };
 
+function parseFlowOutput<T>(output: Buffer, command: FlowCommand, code: number | null, signal: NodeJS.Signals | null): FlowResult<T> {
+  const text = output.toString("utf8").replace(/^\uFEFF/, "").trim();
+  if (!text) {
+    console.error(`[activity-flow:${command}] el agente no devolvió una respuesta (código ${code ?? "desconocido"}, señal ${signal ?? "ninguna"})`);
+    return internalError;
+  }
+  try {
+    const result = JSON.parse(text) as FlowResult<T>;
+    if (typeof result?.ok !== "boolean") throw new Error("Respuesta sin formato");
+    return result;
+  } catch {
+    console.error(`[activity-flow:${command}] el agente devolvió JSON inválido (código ${code ?? "desconocido"})`);
+    return internalError;
+  }
+}
+
 /** Ejecuta el orquestador Python enviando el payload por stdin (sin shell ni argumentos con datos del usuario). */
 export function runActivityFlow<T>(command: FlowCommand, owner: string, payload: Record<string, unknown> = {}): Promise<FlowResult<T>> {
   return new Promise((resolve) => {
-    const child = spawn(process.env.PYTHON_BIN || "python", [scriptPath, "--database", databasePath], {
+    const child = spawn(process.env.PYTHON_BIN || "python", [scriptPath], {
       env: agentEnv(), windowsHide: true, timeout: timeouts[command] ?? 15_000,
     });
     const chunks: Buffer[] = [];
     let size = 0;
     let stderr = "";
+    let settled = false;
+    let outputExceeded = false;
+    const finish = (result: FlowResult<T>) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
     child.stdout.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > maxOutputBytes) child.kill();
+      if (size > maxOutputBytes) {
+        outputExceeded = true;
+        child.kill();
+      }
       else chunks.push(chunk);
     });
     child.stderr.on("data", (chunk: Buffer) => { stderr = (stderr + chunk.toString("utf8")).slice(-8000); });
-    child.on("error", (error) => { console.error("[activity-flow] no se pudo iniciar Python", error); resolve(internalError); });
-    child.on("close", (code) => {
-      if (stderr.trim()) console.info(`[activity-flow:${command}]`, stderr.trim());
-      try {
-        const result = JSON.parse(Buffer.concat(chunks).toString("utf8")) as FlowResult<T>;
-        if (typeof result?.ok !== "boolean") throw new Error("Respuesta sin formato");
-        resolve(result);
-      } catch (error) {
-        console.error(`[activity-flow:${command}] salida inválida (código ${code})`, error);
-        resolve(internalError);
-      }
+    child.on("error", (error) => {
+      console.error(`[activity-flow:${command}] no se pudo ejecutar el agente: ${error.message}`);
+      finish(internalError);
     });
-    child.stdin.on("error", () => undefined);
+    child.on("close", (code, signal) => {
+      if (stderr.trim()) console.info(`[activity-flow:${command}]`, stderr.trim());
+      if (outputExceeded) {
+        console.error(`[activity-flow:${command}] salida del agente excedió el límite permitido`);
+        finish(internalError);
+        return;
+      }
+      finish(parseFlowOutput<T>(Buffer.concat(chunks), command, code, signal));
+    });
+    child.stdin.on("error", (error) => {
+      console.error(`[activity-flow:${command}] no se pudo enviar la solicitud: ${error.message}`);
+      finish(internalError);
+    });
     child.stdin.end(JSON.stringify({ ...payload, command, owner }));
   });
 }

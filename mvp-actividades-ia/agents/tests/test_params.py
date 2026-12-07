@@ -54,8 +54,9 @@ class GenerationRequestTest(unittest.TestCase):
             with self.subTest(field=field, value=value):
                 self.assertRejected(valid_request(rubric=rubric(**{field: value})))
 
-    def test_level_count_only_number_in_range(self):
-        for value in (1, 7, 0, "3", 2.5, None, True):
+    def test_level_count_optional_or_number_in_range(self):
+        self.assertEqual(validate_generation_request(valid_request(rubric=rubric(levelCount=None)), CONTENTS)["rubric"]["levelCount"], None)
+        for value in (1, 7, 0, "3", 2.5, True):
             with self.subTest(value=value):
                 self.assertRejected(valid_request(rubric=rubric(levelCount=value)))
 

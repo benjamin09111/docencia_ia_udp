@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { Button } from "./Button";
 
 export function LoginForm() {
   const [error, setError] = useState("");
@@ -25,7 +26,7 @@ export function LoginForm() {
       <label>Usuario<input name="username" autoComplete="username" required /></label>
       <label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="button primary" disabled={isLoading}>{isLoading ? "Ingresando…" : "Ingresar"}</button>
+      <Button disabled={isLoading}>{isLoading ? "Ingresando…" : "Ingresar"}</Button>
     </form>
   </section>;
 }

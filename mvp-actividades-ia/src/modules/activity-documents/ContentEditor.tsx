@@ -7,7 +7,10 @@ import type { ActivityDocument, StoredActivity, StudentHandout } from "../shared
 import { fromLines, SectionEditor } from "./SectionEditor";
 
 /** Edición manual del texto de la actividad (sin gastar IA). Al guardar, el servidor valida todo otra vez. */
-export function ContentEditor({ activity }: { activity: StoredActivity & { document: ActivityDocument & { entregable: StudentHandout } } }) {
+export function ContentEditor({ activity, onSaved }: {
+  activity: StoredActivity & { document: ActivityDocument & { entregable: StudentHandout } };
+  onSaved?: (activity: StoredActivity) => void;
+}) {
   const router = useRouter();
   const [title, setTitle] = useState(activity.document.actividad.titulo);
   const [objective, setObjective] = useState(activity.document.actividad.objetivo);
@@ -30,8 +33,11 @@ export function ContentEditor({ activity }: { activity: StoredActivity & { docum
       setError(typeof body.error === "string" ? body.error : "No se pudieron guardar los cambios.");
       return setBusy(false);
     }
-    router.push(viewUrl);
-    router.refresh();
+    if (onSaved) onSaved(body as StoredActivity);
+    else {
+      router.push(viewUrl);
+      router.refresh();
+    }
   }
 
   return <div className="activity-card">

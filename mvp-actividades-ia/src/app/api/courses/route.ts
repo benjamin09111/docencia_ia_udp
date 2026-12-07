@@ -31,7 +31,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ course }, { status: 201 });
   } catch (error) {
     console.error("No fue posible crear el curso", error);
-    await unlink(storedPath).catch(() => undefined);
     return NextResponse.json({ error: "No se pudo procesar la solicitud en este momento." }, { status: 500 });
+  } finally {
+    // El archivo solo se necesita durante la extracción; la persistencia queda en Supabase.
+    await unlink(storedPath).catch(() => undefined);
   }
 }

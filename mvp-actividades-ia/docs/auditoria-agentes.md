@@ -44,3 +44,19 @@ Red-team en vivo: `BENCH_BUDGET=0.3 python -m redteam.run_redteam --tag after [-
 - **Entregable estructurado**: cada sección admite `especificaciones`, `ejemplos` (entrada/salida/explicación) y, en pruebas, `partes` con puntos y `pauta`. Los puntos de las partes deben sumar exactamente el total de la rúbrica; el código Python del enunciado y de la pauta se comprueba sintácticamente; las pruebas pasan siempre por el Agente Revisor, que recalcula ejemplos y pautas.
 - **Rúbrica**: descriptores que nombran el error o lo que falta en cada nivel, distintos entre niveles (similitud < 88 %), mínimos de longitud, ningún criterio sobre el 50 % del total, agrupación opcional con subtotales y escala en décimas (múltiplos de 0,05). Los descuentos y condiciones los escribe el docente.
 - **Verificación**: 96 pruebas unitarias; 11 pruebas HTTP; generación real de Tarea, Prueba y Laboratorio (décimas) con Haiku 5.5 revisada visualmente en PDF; exportación Word; build de producción. Costo de estas pruebas con IA: menos de US$0,05.
+
+## Agente de perspectiva de género
+
+Implementado en `agents/activities/gender_agent.py`. Audita todas las actividades
+por defecto (el switch por actividad puede desactivarlo), usando las fuentes versionadas en
+`agents/knowledge/perspectiva_genero/`. Si detecta un problema concreto, devuelve
+correcciones al Agente de Actividades, que regenera una vez conservando el objetivo
+disciplinar, la duración, la modalidad y la organización solicitada.
+
+`GENDER_REVIEW=0` queda reservado como interruptor global de emergencia; no es la
+configuración normal de la aplicación.
+
+La base incluye las dos guías Markdown aportadas y versiones Markdown extraídas de
+`perspectiva-genero.pdf` y del monográfico de Gaba sobre cruces entre géneros y
+feminismo. Las fuentes se entregan al auditor como contexto, mientras que su rol,
+formato, seguridad y límites permanecen en el código.

@@ -100,12 +100,16 @@ def discounts_table(pdf: UdpPdf, discounts: list[dict]):
     pdf.cell(pdf.epw, 8, "Descuentos y condiciones", new_x="LMARGIN", new_y="NEXT")
     pdf.set_text_color(*INK)
     pdf.set_font("Sans", size=9)
-    with pdf.table(col_widths=(0.38, 0.62), width=pdf.epw, line_height=4.4, text_align="LEFT",
+    single_column = all(not item.get("cambio") for item in discounts)
+    widths = (1.0,) if single_column else (0.38, 0.62)
+    with pdf.table(col_widths=widths, width=pdf.epw, line_height=4.4, text_align="LEFT",
                    headings_style=FontFace(emphasis="BOLD", fill_color=HEADER_FILL), padding=1.8) as table:
         header = table.row()
         header.cell("Situación")
-        header.cell("Cambios en la nota")
+        if not single_column:
+            header.cell("Cambios en la nota")
         for item in discounts:
             row = table.row()
             row.cell(item["situacion"])
-            row.cell(item["cambio"])
+            if not single_column:
+                row.cell(item["cambio"])

@@ -260,7 +260,7 @@ class FlowTest(unittest.TestCase):
     def test_legacy_format_is_reported_safely(self):
         activity_id = self.generate()["data"]["id"]
         with closing(store.connect(self.database)) as connection, connection:
-            connection.execute("UPDATE activities SET document = ? WHERE id = ?",
+            connection.execute("UPDATE activities SET document = %s::jsonb WHERE id = %s",
                                (json.dumps({"actividad": {"titulo": "Antigua"}, "rubrica": None}), activity_id))
         for command in ("export-pdf", "regenerate-rubric"):
             with self.subTest(command=command):

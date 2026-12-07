@@ -4,7 +4,7 @@ from .guards import ValidationError, as_dict, as_int, as_list, clean_text, conta
 from .handout_schema import HANDOUT_KEYS, validate_considerations, validate_handout  # noqa: F401 - reexportados
 from .rubric_schema import build_rubric, parse_edited_rubric, validate_criteria, validate_rubric_output  # noqa: F401
 
-DOCUMENT_KEYS = {"actividad", "guiaDocente", "entregable", "rubrica"}
+DOCUMENT_KEYS = {"actividad", "guiaDocente", "entregable", "rubrica", "genderFeedback"}
 GUIDE_KEYS = {"preparacion", "pasos", "cierre"}
 
 
@@ -106,6 +106,8 @@ def validate_document(raw) -> dict:
         "fechaEntrega": due_date,
     }
     result = {"actividad": validated, "guiaDocente": output["guiaDocente"], "entregable": output["entregable"], "rubrica": None}
+    if isinstance(document.get("genderFeedback"), dict):
+        result["genderFeedback"] = document["genderFeedback"]
     if not kind["requiereRubrica"]:
         if rubric_raw is not None:
             raise ValidationError(f"La actividad «{kind['titulo']}» no lleva rúbrica.")

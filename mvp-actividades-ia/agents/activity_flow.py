@@ -1,6 +1,6 @@
 """Orquestador del módulo de actividades. Next.js lo invoca con un JSON por stdin y recibe un JSON por stdout.
 
-Flujo de generación: valida parámetros → Agente de Actividades → Agente de Rúbricas → documento → SQLite.
+Flujo de generación: valida parámetros → Agente de Actividades → Agente de Rúbricas → documento → Supabase.
 Los errores se devuelven con mensajes seguros; el detalle técnico solo va a stderr (logs del servidor).
 """
 import argparse
@@ -14,6 +14,7 @@ from contextlib import closing
 
 from activities import store
 from activities.activity_agent import design_activity
+from activities.clarification_agent import ask as ask_clarifications
 from activities.agent_base import AgentFailed, OutOfScope
 from activities.guards import ValidationError, as_dict, as_uuid
 from activities.params import (LIMITS, MODALITIES, course_context, load_activity_types, validate_generation_request,
@@ -67,7 +68,23 @@ def generate(connection, owner, payload):
     params = validate_generation_request(request, store.course_contents(row))
     spend_guard(connection, owner)
     course = course_context(row)
+    document = generate_document(course, params)
+    stored_params = {key: value for key, value in params.items() if key not in ("activityType", "dynamic")} | {
+        "activityTypeId": params["activityType"]["id"], "dynamicId": params["dynamic"]["id"] if params["dynamic"] else None}
+    return store.insert_activity(connection, owner, row["id"], stored_params, document)
+
+
+def clarify(connection, owner, payload):
+    request = as_dict(payload.get("request"), "solicitud")
+    row = require_course(connection, owner, request.get("courseId"))
+    params = validate_generation_request(request, store.course_contents(row))
+    spend_guard(connection, owner)
+    return ask_clarifications(course_context(row), params)
+
+
+def generate_document(course, params):
     output = design_activity(course, params)
+    gender_feedback = output.pop("_genderFeedback", None)
     rubric = None
     if params["rubric"]:
         levels, criteria = design_rubric(course, params, output, output["entregable"])
@@ -83,13 +100,42 @@ def generate(connection, owner, payload):
         "fechaEntrega": params["dueDate"],
     }
     document = {"actividad": activity, "guiaDocente": output["guiaDocente"], "entregable": output["entregable"], "rubrica": rubric}
+    if gender_feedback is not None:
+        document["genderFeedback"] = gender_feedback
+    return document
+
+
+def regenerate(connection, owner, payload):
+    activity = require_activity(connection, owner, payload.get("activityId"), current_format=True)
+    stored = store.stored_params(connection, owner, activity["id"])
+    row = require_course(connection, owner, activity["courseId"])
+    request = {
+        "courseId": activity["courseId"], "contentIndex": stored.get("contentIndex"),
+        "activityDescription": stored.get("description"), "activityTypeId": stored.get("activityTypeId"),
+        "dynamicId": stored.get("dynamicId"), "peoplePerGroup": stored.get("peoplePerGroup"),
+        "modality": stored.get("modality"), "durationMinutes": stored.get("durationMinutes"),
+        "dueDate": stored.get("dueDate"), "rubric": stored.get("rubric"),
+        "genderReviewEnabled": stored.get("genderReviewEnabled", True),
+        "clarificationAnswers": stored.get("clarificationAnswers", []),
+        "examCreationMode": stored.get("examCreationMode", "general"),
+        "examQuestionCount": stored.get("examQuestionCount"),
+        "examQuestionPrompts": stored.get("examQuestionPrompts", []),
+    }
+    request.update(as_dict(payload.get("request"), "solicitud"))
+    params = validate_generation_request(request, store.course_contents(row))
+    spend_guard(connection, owner)
+    document = generate_document(course_context(row), params)
     stored_params = {key: value for key, value in params.items() if key not in ("activityType", "dynamic")} | {
         "activityTypeId": params["activityType"]["id"], "dynamicId": params["dynamic"]["id"] if params["dynamic"] else None}
-    return store.insert_activity(connection, owner, row["id"], stored_params, document)
+    return store.update_activity(connection, owner, activity["id"], document, stored_params)
 
 
 def rubric_from(rubric_params: dict, levels, criteria) -> dict:
-    return build_rubric(levels, criteria, rubric_params["passPercent"], rubric_params["scale"], rubric_params["discounts"])
+    enabled = rubric_params.get("discountsEnabled", bool(rubric_params["discounts"]))
+    discounts = rubric_params["discounts"] if enabled else []
+    if enabled and not discounts:
+        discounts = INSTITUTION["descuentosSugeridos"]
+    return build_rubric(levels, criteria, rubric_params["passPercent"], rubric_params["scale"], discounts)
 
 
 def activity_kind(kind: dict, dynamic) -> dict:
@@ -148,8 +194,10 @@ def export_pdf(connection, owner, payload):
 
 
 COMMANDS = {
+    "clarify": clarify,
     "wizard-options": wizard_options,
     "generate": generate,
+    "regenerate": regenerate,
     "list": lambda connection, owner, payload: store.list_activities(connection, owner, as_uuid(payload.get("courseId"), "curso")),
     "get": lambda connection, owner, payload: require_activity(connection, owner, payload.get("activityId")),
     "update": update,
@@ -159,7 +207,14 @@ COMMANDS = {
 }
 
 
-def execute(database: str, raw_input: str) -> dict:
+def execute(database_or_input: str, raw_input: str | None = None) -> dict:
+    """Ejecuta un comando usando DATABASE_URL.
+
+    `raw_input` se conserva como argumento opcional para que integraciones
+    antiguas no fallen durante la transición; nunca se usa una ruta de base
+    local ni se abre SQLite.
+    """
+    raw_input = database_or_input if raw_input is None else raw_input
     if len(raw_input.encode("utf-8")) > MAX_INPUT_BYTES:
         return {"ok": False, "code": "validation", "message": "La solicitud es demasiado grande."}
     try:
@@ -167,7 +222,7 @@ def execute(database: str, raw_input: str) -> dict:
         command, owner = payload.get("command"), payload.get("owner")
         if command not in COMMANDS or not isinstance(owner, str) or not OWNER_PATTERN.match(owner):
             return {"ok": False, "code": "validation", "message": "Solicitud inválida."}
-        with closing(store.connect(database)) as connection, connection:
+        with closing(store.connect()) as connection, connection:
             return {"ok": True, "data": COMMANDS[command](connection, owner, payload)}
     except json.JSONDecodeError:
         return {"ok": False, "code": "validation", "message": "Solicitud inválida."}
@@ -188,12 +243,11 @@ def execute(database: str, raw_input: str) -> dict:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--database", required=True)
     args = parser.parse_args()
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
-    print(json.dumps(execute(args.database, sys.stdin.read()), ensure_ascii=False))
+    print(json.dumps(execute(sys.stdin.read()), ensure_ascii=False))
 
 
 if __name__ == "__main__":

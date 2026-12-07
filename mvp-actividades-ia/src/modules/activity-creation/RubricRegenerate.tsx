@@ -16,7 +16,8 @@ export function RubricRegenerate({ activity, limits, suggested }: Props) {
   const [draft, setDraft] = useState<WizardDraft>({
     ...emptyDraft,
     scale: params.scale, totalPoints: String(params.totalPoints), passPercent: params.passPercent === null ? "" : String(params.passPercent),
-    criteriaCount: String(params.criteriaCount), levelCount: String(params.levelCount), guidance: params.guidance, discounts: params.discounts,
+    criteriaCount: params.criteriaCount === null ? "" : String(params.criteriaCount), levelCount: params.levelCount === null ? "" : String(params.levelCount),
+    guidance: params.guidance, discounts: params.discounts, discountsEnabled: params.discountsEnabled ?? Boolean(params.discounts.length),
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,7 +25,7 @@ export function RubricRegenerate({ activity, limits, suggested }: Props) {
   const viewUrl = `/courses/${activity.courseId}/activities/${activity.id}`;
 
   async function regenerate() {
-    const message = stepError(2, draft);
+    const message = stepError("rubric", draft);
     setError(message);
     if (message) return;
     setBusy(true);
@@ -45,7 +46,7 @@ export function RubricRegenerate({ activity, limits, suggested }: Props) {
   }
 
   return <div className="activity-card">
-    <RubricStep draft={draft} update={update} limits={limits} suggested={suggested} />
+    <RubricStep draft={draft} update={update} limits={limits} />
     {error && <p className="notice error" role="alert">{error}</p>}
     <div className="wizard-actions">
       <Link className="button secondary" href={viewUrl}>Cancelar</Link>

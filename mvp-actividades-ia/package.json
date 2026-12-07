@@ -9,7 +9,8 @@
     "create-user": "node scripts/create-user.mjs",
     "test": "python -m unittest discover -s agents/tests -t agents",
     "test:http": "node --test tests/http-security.test.mjs",
-    "test:live": "node -e \"process.env.RUN_LIVE_AGENT_TESTS=1;require('child_process').execSync('python -m unittest discover -s agents/tests -t agents -p test_live*.py -v',{stdio:'inherit'})\""
+    "test:live": "node -e \"process.env.RUN_LIVE_AGENT_TESTS=1;require('child_process').execSync('python -m unittest discover -s agents/tests -t agents -p test_live*.py -v',{stdio:'inherit'})\"",
+    "db:migrate": "python scripts/check_supabase.py"
   },
   "dependencies": {
     "next": "16.4.6",

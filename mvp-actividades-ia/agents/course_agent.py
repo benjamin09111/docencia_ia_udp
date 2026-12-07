@@ -3,56 +3,24 @@ import json
 import zipfile
 from xml.etree import ElementTree
 import re
-import sqlite3
 import sys
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 from pypdf import PdfReader
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 PARSER_VERSION = 4
 
 
-def connect(database_path: str):
-    Path(database_path).parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS courses (
-            id TEXT PRIMARY KEY,
-            owner TEXT NOT NULL,
-            name TEXT NOT NULL,
-            code TEXT,
-            description TEXT,
-            source_name TEXT NOT NULL,
-            source_path TEXT NOT NULL,
-            extracted_summary TEXT NOT NULL,
-            preview TEXT NOT NULL,
-            contents TEXT,
-            evaluations TEXT,
-            grade_calculation TEXT,
-            bibliography TEXT,
-            parser_version INTEGER DEFAULT 3,
-            created_at TEXT NOT NULL
-        )
-    """)
-    columns = {row[1] for row in connection.execute("PRAGMA table_info(courses)").fetchall()}
-    for name in ("contents", "evaluations", "grade_calculation", "bibliography", "parser_version"):
-        if name not in columns:
-            connection.execute(f"ALTER TABLE courses ADD COLUMN {name} TEXT")
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS course_documents (
-            id TEXT PRIMARY KEY,
-            course_id TEXT NOT NULL,
-            name TEXT NOT NULL,
-            path TEXT NOT NULL,
-            content_type TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            FOREIGN KEY(course_id) REFERENCES courses(id)
-        )
-    """)
-    return connection
+def connect():
+    database_url = __import__("os").environ.get("DATABASE_URL", "").strip()
+    if not database_url:
+        raise RuntimeError("Falta configurar DATABASE_URL para Supabase.")
+    return psycopg.connect(database_url, row_factory=dict_row)
 
 
 def clean_text(value: str):
@@ -140,34 +108,18 @@ def infer_course(source_name: str, text: str):
 
 def serialize(row):
     def json_list(value):
-        try:
-            result = json.loads(value or "[]")
-            return result if isinstance(result, list) else []
-        except json.JSONDecodeError:
-            return []
+        result = value if isinstance(value, (list, dict)) else json.loads(value or "[]")
+        return result if isinstance(result, list) else []
     return {
-        "id": row["id"], "owner": row["owner"], "name": row["name"], "code": row["code"],
+        "id": str(row["id"]), "owner": row["owner"], "name": row["name"], "code": row["code"],
         "description": row["description"], "sourceName": row["source_name"],
-        "createdAt": row["created_at"], "extractedSummary": row["extracted_summary"], "preview": row["preview"],
+        "createdAt": row["created_at"].isoformat(), "extractedSummary": row["extracted_summary"], "preview": row["preview"],
         "contents": json_list(row["contents"]), "evaluations": json_list(row["evaluations"]),
         "gradeCalculation": row["grade_calculation"], "bibliography": json_list(row["bibliography"]),
     }
 
 
 def enrich_course(connection, row):
-    has_contents = False
-    if row and row["contents"]:
-        try:
-            has_contents = bool(json.loads(row["contents"]))
-        except json.JSONDecodeError:
-            has_contents = False
-    needs_enrich = row and int(row["parser_version"] or 0) < PARSER_VERSION
-    if row and needs_enrich and row["source_path"]:
-        inferred = infer_course(row["source_name"], extract_text(row["source_path"]))
-        connection.execute("""UPDATE courses SET name = ?, code = ?, description = ?, extracted_summary = ?, contents = ?, evaluations = ?, grade_calculation = ?, bibliography = ?, parser_version = ? WHERE id = ?""",
-                          (inferred["name"], inferred["code"], inferred["description"], inferred["summary"], json.dumps(inferred["contents"], ensure_ascii=False),
-                           json.dumps(inferred["evaluations"], ensure_ascii=False), inferred["grade_calculation"], json.dumps(inferred["bibliography"], ensure_ascii=False), PARSER_VERSION, row["id"]))
-        row = connection.execute("SELECT * FROM courses WHERE id = ?", (row["id"],)).fetchone()
     return row
 
 
@@ -176,47 +128,43 @@ def create_course(args):
     inferred = infer_course(args.source_name, text)
     course_id = str(uuid.uuid4())
     created_at = datetime.now(timezone.utc).isoformat()
-    with connect(args.database) as connection:
+    with connect() as connection:
         connection.execute("""
-            INSERT INTO courses (id, owner, name, code, description, source_name, source_path, extracted_summary, preview, contents, evaluations, grade_calculation, bibliography, parser_version, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (course_id, args.owner, inferred["name"], inferred["code"], inferred["description"], args.source_name, args.source_path,
-              inferred["summary"], inferred["preview"], json.dumps(inferred["contents"], ensure_ascii=False), json.dumps(inferred["evaluations"], ensure_ascii=False),
-              inferred["grade_calculation"], json.dumps(inferred["bibliography"], ensure_ascii=False), PARSER_VERSION, created_at))
-        row = connection.execute("SELECT * FROM courses WHERE id = ?", (course_id,)).fetchone()
+            INSERT INTO courses (id, owner, name, code, description, source_name, extracted_summary, preview, contents,
+                                 evaluations, grade_calculation, bibliography, parser_version, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """, (course_id, args.owner, inferred["name"], inferred["code"], inferred["description"], args.source_name,
+              inferred["summary"], inferred["preview"], Jsonb(inferred["contents"]), Jsonb(inferred["evaluations"]),
+              inferred["grade_calculation"], Jsonb(inferred["bibliography"]), PARSER_VERSION, created_at))
+        row = connection.execute("SELECT * FROM courses WHERE id = %s", (course_id,)).fetchone()
     print(json.dumps(serialize(row), ensure_ascii=False))
 
 
 def list_courses(args):
-    with connect(args.database) as connection:
-        rows = [enrich_course(connection, row) for row in connection.execute("SELECT * FROM courses WHERE owner = ? ORDER BY created_at DESC", (args.owner,)).fetchall()]
+    with connect() as connection:
+        rows = [enrich_course(connection, row) for row in connection.execute("SELECT * FROM courses WHERE owner = %s ORDER BY created_at DESC", (args.owner,)).fetchall()]
     print(json.dumps([serialize(row) for row in rows], ensure_ascii=False))
 
 
 def get_course(args):
-    with connect(args.database) as connection:
-        row = enrich_course(connection, connection.execute("SELECT * FROM courses WHERE id = ? AND owner = ?", (args.course_id, args.owner)).fetchone())
+    with connect() as connection:
+        row = enrich_course(connection, connection.execute("SELECT * FROM courses WHERE id = %s AND owner = %s", (args.course_id, args.owner)).fetchone())
     print(json.dumps(serialize(row) if row else None, ensure_ascii=False))
 
 
 def delete_course(args):
-    with connect(args.database) as connection:
-        row = connection.execute("SELECT source_path FROM courses WHERE id = ? AND owner = ?", (args.course_id, args.owner)).fetchone()
+    with connect() as connection:
+        row = connection.execute("SELECT id FROM courses WHERE id = %s AND owner = %s", (args.course_id, args.owner)).fetchone()
         if not row:
             print(json.dumps({"deleted": False}, ensure_ascii=False))
             return
-        connection.execute("DELETE FROM course_documents WHERE course_id = ?", (args.course_id,))
-        connection.execute("DELETE FROM courses WHERE id = ? AND owner = ?", (args.course_id, args.owner))
-    source_path = Path(row["source_path"])
-    if source_path.is_file():
-        source_path.unlink()
+        connection.execute("DELETE FROM courses WHERE id = %s AND owner = %s", (args.course_id, args.owner))
     print(json.dumps({"deleted": True}, ensure_ascii=False))
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=["create-course", "list-courses", "get-course", "delete-course"])
-    parser.add_argument("--database", required=True)
     parser.add_argument("--owner", required=True)
     parser.add_argument("--source-path")
     parser.add_argument("--source-name")
@@ -229,6 +177,6 @@ if __name__ == "__main__":
     try:
         sys.stdout.reconfigure(encoding="utf-8")
         main()
-    except Exception as error:
-        print(json.dumps({"error": str(error)}, ensure_ascii=False))
+    except Exception:
+        print(json.dumps({"error": "No se pudo procesar el curso."}, ensure_ascii=False))
         sys.exit(1)
