@@ -49,7 +49,8 @@ def validate_teacher_guide(raw, duration_minutes: int) -> dict:
     }
 
 
-def validate_activity_output(raw: dict, duration_minutes, kind: dict, description=None, total_points=None) -> dict:
+def validate_activity_output(raw: dict, duration_minutes, kind: dict, description=None, total_points=None,
+                             allow_images: bool = False) -> dict:
     """Salida del Agente de Actividades: título, objetivo, guía docente (si corresponde) y entregable del estudiante.
     Con `description` (pedido del docente) también aplica las reglas de contenido; sin ella (edición manual) las omite."""
     data = as_dict(raw, "actividad")
@@ -61,7 +62,7 @@ def validate_activity_output(raw: dict, duration_minutes, kind: dict, descriptio
         raise ValidationError("este tipo de actividad no lleva guiaDocente: devuelve \"guiaDocente\": null")
     else:
         guide = None
-    handout = validate_handout(data.get("entregable"), kind, total_points)
+    handout = validate_handout(data.get("entregable"), kind, total_points, allow_images)
     if description is not None:
         check_workload(handout, duration_minutes, kind)
         check_invented_length(handout, description)
@@ -94,7 +95,7 @@ def validate_document(raw) -> dict:
     total_points = rubric_raw.get("puntajeTotal") if isinstance(rubric_raw, dict) and kind.get("puntajePorPregunta") else None
     output = validate_activity_output({"titulo": activity.get("titulo"), "objetivo": activity.get("objetivo"),
                                        "guiaDocente": document.get("guiaDocente"), "entregable": document.get("entregable")},
-                                      duration, kind, total_points=total_points)
+                                      duration, kind, total_points=total_points, allow_images=True)
     validated = {
         "titulo": output["titulo"],
         "objetivo": output["objetivo"],

@@ -9,7 +9,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, RGBColor
 
-from .pdf_base import ASSETS, FENCE, INSTITUTION, LIST_ITEM, fmt
+from .pdf_base import ASSETS, FENCE, INSTITUTION, LIST_ITEM, figure_caption, fmt, image_box
 from .pdf_handout import activity_meta, course_label, due_date_label, points_label
 from .pdf_rubric import groups_of, intro_text, version_label
 
@@ -81,7 +81,22 @@ def numbered(doc, items: list[str]):
         paragraph(doc, f"{number}.-  {item}")
 
 
-def handout_docx(doc, activity: dict, handout: dict, course: dict, exam: bool, scale: str):
+def insert_pictures(doc, references: list[dict], contents: dict):
+    page = doc.sections[0]
+    available = (page.page_width - page.left_margin - page.right_margin) / Mm(1)
+    for reference in references:
+        content = contents.get(reference["id"])
+        if not content:
+            continue
+        width, _ = image_box(content, reference["tamano"], available)
+        holder = doc.add_paragraph()
+        holder.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        shape = holder.add_run().add_picture(io.BytesIO(content), width=Mm(width))
+        shape._inline.docPr.set("descr", reference["descripcion"])
+        paragraph(doc, figure_caption(len(doc.inline_shapes), reference.get("leyenda")), italic=True, size=9, align="center")
+
+
+def handout_docx(doc, activity: dict, handout: dict, course: dict, exam: bool, scale: str, pictures: dict):
     paragraph(doc, activity["titulo"], bold=exam, size=18 if not exam else 14, align="center")
     paragraph(doc, f"“{activity['contenido']}”" if not exam else course_label(course), size=12, align="center", color=RGBColor(110, 110, 110))
     paragraph(doc, " · ".join(part for part in (course_label(course), activity_meta(activity)) if part), size=9, align="center")
@@ -97,6 +112,7 @@ def handout_docx(doc, activity: dict, handout: dict, course: dict, exam: bool, s
     for number, section in enumerate(handout["secciones"], start=1):
         paragraph(doc, f"Pregunta {number}: {section['titulo']}" if exam else f"{number}.- {section['titulo']}", bold=True, size=12.5)
         rich(doc, section["contenido"])
+        insert_pictures(doc, section.get("imagenes", []), pictures)
         if section.get("especificaciones"):
             paragraph(doc, "Especificaciones:", bold=True, italic=True)
             for item in section["especificaciones"]:
@@ -159,7 +175,8 @@ def rubric_docx(doc, document: dict):
             cells[0].text, cells[1].text = item["situacion"], item["cambio"]
 
 
-def render_docx(document: dict, course: dict, kind: dict | None = None, which: str = "entregable") -> bytes:
+def render_docx(document: dict, course: dict, kind: dict | None = None, which: str = "entregable",
+                pictures: dict | None = None) -> bytes:
     kind = kind or {}
     scale = (document.get("rubrica") or {}).get("escala", "nota")
     if which == "rubrica":
@@ -174,7 +191,8 @@ def render_docx(document: dict, course: dict, kind: dict | None = None, which: s
                 raise ValueError("Este tipo de actividad no tiene pauta de corrección.")
             key_docx(doc, document["actividad"], document["entregable"], course, scale)
         else:
-            handout_docx(doc, document["actividad"], document["entregable"], course, kind.get("formato") == "prueba", scale)
+            handout_docx(doc, document["actividad"], document["entregable"], course, kind.get("formato") == "prueba", scale,
+                         pictures or {})
     buffer = io.BytesIO()
     doc.save(buffer)
     return buffer.getvalue()

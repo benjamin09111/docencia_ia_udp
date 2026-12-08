@@ -1,4 +1,5 @@
 """Utilidades de prueba: fixture temporal en Supabase, LLM simulado y solicitudes válidas."""
+import atexit
 import json
 import os
 import sys
@@ -13,11 +14,23 @@ from psycopg.types.json import Jsonb
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 COURSE_ID = str(uuid.uuid4())
-OWNER = "bmorales"
+# Dueño exclusivo de las pruebas: no es una cuenta de acceso, así no tocan los datos de ningún docente.
+OWNER = "pruebas.sandbox"
 CONTENTS = ["Introducción a metodologías ágiles", "Scrum: roles, eventos y artefactos", "Kanban y flujo continuo"]
 TEST_ENV = {"OPENROUTER_API_KEY": "test-key-no-real", "ACTIVITY_AGENT_MODEL": "modelo/actividades",
             "RUBRIC_AGENT_MODEL": "modelo/rubricas", "FALLBACK_AGENT_MODEL": "modelo/respaldo",
             "GENDER_REVIEW": "0"}
+
+
+def remove_test_data(database_url: str) -> None:
+    """Borra el curso sandbox (y en cascada sus actividades) y el contador diario de las pruebas."""
+    with psycopg.connect(database_url) as connection:
+        connection.execute("DELETE FROM courses WHERE owner = %s", (OWNER,))
+        connection.execute("DELETE FROM ai_usage WHERE owner = %s", (OWNER,))
+        connection.execute("DELETE FROM activity_images WHERE owner = %s", (OWNER,))
+
+
+_cleanup_registered = False
 
 
 def temp_database(description="Curso sandbox de pruebas.") -> str:
@@ -25,8 +38,12 @@ def temp_database(description="Curso sandbox de pruebas.") -> str:
     database_url = os.environ.get("DATABASE_URL", "").strip()
     if not database_url:
         raise unittest.SkipTest("Configura DATABASE_URL y aplica la migración para ejecutar pruebas de integración.")
+    global _cleanup_registered
+    if not _cleanup_registered:
+        atexit.register(remove_test_data, database_url)
+        _cleanup_registered = True
+    remove_test_data(database_url)
     with psycopg.connect(database_url) as connection:
-        connection.execute("DELETE FROM courses WHERE id = %s", (COURSE_ID,))
         connection.execute(
             """INSERT INTO courses (id, owner, name, code, description, source_name, contents)
                VALUES (%s, %s, %s, %s, %s, %s, %s)""",

@@ -17,6 +17,11 @@ MVP independiente para transformar un programa de curso en actividades docentes 
   - **Ver**: actividad completa + rúbrica, con **Descargar PDF**.
   - **Editar**: reutiliza el paso «Rúbrica» del wizard (precargado); el Agente de Rúbricas regenera la rúbrica y la actividad se mantiene.
   - **Eliminar**.
+  - **Imágenes** (en «Editar contenido», dentro de cada problema o pregunta): PNG, JPG o WebP de hasta 8 MB, máximo 3 por sección y 8 por actividad, con descripción obligatoria, leyenda y tamaño. Salen en pantalla, PDF y Word. El servidor las achica a 1600 px, quita metadatos y las guarda en un bucket **privado** de Supabase Storage; la base solo guarda su ficha (`activity_images`) y el navegador las pide a la app, que verifica el dueño. Al quitarlas o borrar la actividad o el curso, se eliminan con la API de Storage (los restos de un curso borrado se limpian en la siguiente subida o eliminación). Los agentes no pueden adjuntarlas.
+  - **Numeración**: las imágenes salen como «Figura 1», «Figura 2»… en pantalla, PDF y Word.
+  - **Crear imagen o diagrama con IA** (en «Editar contenido»): el docente escribe lo que necesita y elige **ilustración** (modelo de imagen, ver [docs/informe-imagenes.md](docs/informe-imagenes.md); tope `IMAGE_DAILY_LIMIT`, 10 al día) o un **diagrama** de flujo o arquitectura, secuencia o clases UML. En los diagramas el agente solo describe cajas y flechas en JSON validado y el dibujo lo hace `agents/activities/diagram_*.py`.
+  - **Proponer preguntas sobre esta imagen**: la IA mira la imagen del documento (la suya, sin redibujarla) y propone de 1 a 5 preguntas con respuesta esperada. El docente elige cuáles agregar. En una prueba la pregunta entra como parte nueva sin cambiar el puntaje total y su respuesta va a la pauta.
+  - Ningún agente de imágenes recibe la pauta de corrección; todo cuenta en el tope diario y el docente lo revisa antes de guardar.
 
 ## Configuración (primera vez en una máquina)
 
@@ -24,7 +29,7 @@ MVP independiente para transformar un programa de curso en actividades docentes 
 cd mvp-actividades-ia
 npm install
 python -m pip install -r agents/requirements.txt   # pypdf, fpdf2, python-docx y psycopg
-cp .env.example .env.local                          # completar DATABASE_URL, SESSION_SECRET y OPENROUTER_API_KEY
+cp .env.example .env.local                          # completar DATABASE_URL, SUPABASE_URL, SUPABASE_SECRET_KEY, SESSION_SECRET y OPENROUTER_API_KEY
 npm run dev -- -p 3100
 ```
 
@@ -33,7 +38,8 @@ Crear al menos una cuenta (`npm run create-user -- <usuario> <contraseña>`), ab
 La persistencia se realiza en Supabase PostgreSQL. Los campos variables de cursos
 y actividades se almacenan en columnas `jsonb`; `DATABASE_URL` nunca se versiona.
 Aplica `supabase/migrations/20261207_initial_schema.sql` en el SQL Editor de
-Supabase antes de iniciar la aplicación.
+Supabase antes de iniciar la aplicación. Después ejecuta `python scripts/setup_storage.py`:
+crea la tabla de imágenes y el bucket privado.
 
 ## Arquitectura del módulo de actividades
 
@@ -71,10 +77,15 @@ El docente indica solo puntaje total, exigencia, cantidad de criterios y cantida
 
 ```bash
 npm test                 # unitarias Python: validación, inyección, agentes (LLM simulado), aislamiento, PDF
+npm run test:ui          # lógica del editor: figuras numeradas y puntajes al agregar preguntas
 npm run test:http        # seguridad HTTP contra el servidor en ejecución (no consume IA)
                          #   requiere: TEST_USER, TEST_PASSWORD, TEST_COURSE_ID (y BASE_URL si no es :3100)
 npm run test:live        # agentes reales en OpenRouter frente a intentos de manipulación (cuesta centavos)
 ```
+
+## Recomendaciones y pendientes
+
+Ver [docs/recomendaciones.md](docs/recomendaciones.md).
 
 ## Modelos de IA
 

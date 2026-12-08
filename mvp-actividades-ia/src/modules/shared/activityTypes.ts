@@ -61,7 +61,10 @@ export type RubricCriterion = { id: string; nombre: string; descripcion: string;
 
 export type TeacherGuide = { preparacion: string[]; pasos: ActivityStep[]; cierre: string };
 export type HandoutExample = { entrada: string; salida: string; explicacion?: string };
+/** Referencia a una imagen privada de la actividad; el archivo vive en el almacén, no en el documento. */
+export type SectionImage = { id: string; descripcion: string; leyenda?: string; tamano: "pequena" | "mediana" | "completa" };
 export type HandoutSection = {
+  imagenes?: SectionImage[];
   titulo: string; contenido: string; especificaciones?: string[]; ejemplos?: HandoutExample[];
   /** Solo pruebas: ítems a responder con su puntaje, y solución modelo (exclusiva del docente). */
   partes?: { texto: string; puntos: number }[]; pauta?: string;

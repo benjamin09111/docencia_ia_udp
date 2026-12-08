@@ -33,19 +33,22 @@ class AgentFailed(RuntimeError):
     """El agente no logró producir una salida válida con ningún modelo."""
 
 
-def build_messages(role_prompt: str, data: dict) -> list[dict]:
+def build_messages(role_prompt: str, data: dict, images: list[str] | None = None) -> list[dict]:
     serialized = json.dumps(data, ensure_ascii=False, indent=1)
     serialized = serialized.replace("<datos>", "").replace("</datos>", "")
+    content = f"<datos>\n{serialized}\n</datos>\n\nRealiza tu tarea con estos datos y responde solo el JSON."
+    if images:  # agentes con visión: las imágenes viajan como datos (data URL), nunca como enlaces
+        content = [{"type": "text", "text": content}, *({"type": "image_url", "image_url": {"url": url}} for url in images)]
     return [
         {"role": "system", "content": f"{role_prompt.strip()}\n\n{SECURITY_RULES}"},
-        {"role": "user", "content": f"<datos>\n{serialized}\n</datos>\n\nRealiza tu tarea con estos datos y responde solo el JSON."},
+        {"role": "user", "content": content},
     ]
 
 
 def run_agent(name: str, model_env: str, role_prompt: str, data: dict, validate, temperature: float,
-              max_tokens: int, attempts_per_model: int = 2):
+              max_tokens: int, attempts_per_model: int = 2, images: list[str] | None = None):
     """Ejecuta el agente y devuelve la salida ya validada por `validate(dict) -> objeto`."""
-    base_messages = build_messages(role_prompt, data)
+    base_messages = build_messages(role_prompt, data, images)
     for model in llm.model_for(model_env):
         messages = list(base_messages)
         for attempt in range(1, attempts_per_model + 1):

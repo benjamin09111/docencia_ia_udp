@@ -1,5 +1,14 @@
 # Plan de imágenes y actividades multimodales
 
+## Estado (8 de diciembre de 2026)
+
+Hecho en `mvp-actividades-ia/`: subida a bucket privado con validación y sin metadatos, imágenes en pantalla, PDF y
+Word, descripción, leyenda, tamaño y numeración, ilustraciones y diagramas con IA, y preguntas a partir de una imagen.
+
+No construido todavía: biblioteca de imágenes por curso, miniaturas, antivirus, registro de aprobación humana en
+pruebas, advertencias de licencia en el editor y bloques de texto e imagen intercalados (hoy las imágenes van al
+final del enunciado de cada problema o pregunta).
+
 ## Objetivo
 
 Permitir que una actividad incluya imágenes subidas por el docente o generadas

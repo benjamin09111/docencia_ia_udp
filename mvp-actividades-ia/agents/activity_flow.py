@@ -12,11 +12,12 @@ import re
 import sys
 from contextlib import closing
 
-from activities import store
+from activities import figure_commands, images, store
 from activities.activity_agent import design_activity
 from activities.clarification_agent import ask as ask_clarifications
 from activities.agent_base import AgentFailed, OutOfScope
 from activities.guards import ValidationError, as_dict, as_uuid
+from activities.image_processing import MAX_UPLOAD_BYTES
 from activities.params import (LIMITS, MODALITIES, course_context, load_activity_types, validate_generation_request,
                                validate_rubric_params)
 from activities.docx_export import render_docx
@@ -27,6 +28,7 @@ from activities.schemas import build_rubric, validate_document
 
 OWNER_PATTERN = re.compile(r"^[a-z0-9_.-]{1,64}$")
 MAX_INPUT_BYTES = 200_000
+MAX_IMAGE_INPUT_BYTES = MAX_UPLOAD_BYTES * 4 // 3 + 1_000
 logger = logging.getLogger("activity_flow")
 
 
@@ -125,6 +127,7 @@ def regenerate(connection, owner, payload):
     params = validate_generation_request(request, store.course_contents(row))
     spend_guard(connection, owner)
     document = generate_document(course_context(row), params)
+    images.keep_images(activity["document"], document)
     stored_params = {key: value for key, value in params.items() if key not in ("activityType", "dynamic")} | {
         "activityTypeId": params["activityType"]["id"], "dynamicId": params["dynamic"]["id"] if params["dynamic"] else None}
     return store.update_activity(connection, owner, activity["id"], document, stored_params)
@@ -155,8 +158,46 @@ def require_activity(connection, owner, activity_id, current_format=False):
 
 
 def update(connection, owner, payload):
-    require_activity(connection, owner, payload.get("activityId"))
-    return store.update_activity(connection, owner, payload["activityId"], validate_document(payload.get("document")))
+    activity = require_activity(connection, owner, payload.get("activityId"))
+    document = validate_document(payload.get("document"))
+    images.require_owned(connection, owner, activity["id"], document)
+    updated = store.update_activity(connection, owner, activity["id"], document)
+    images.purge_unused(connection, owner, activity["id"], document)
+    return updated
+
+
+def delete(connection, owner, payload):
+    deleted = store.delete_activity(connection, owner, as_uuid(payload.get("activityId"), "actividad"))
+    images.purge_orphans(connection, owner)
+    return {"deleted": deleted}
+
+
+def add_image(connection, owner, payload):
+    activity = require_activity(connection, owner, payload.get("activityId"), current_format=True)
+    try:
+        data = base64.b64decode(payload.get("data") or "", validate=True)
+    except (ValueError, TypeError):
+        raise ValidationError("La imagen no se recibió correctamente.") from None
+    return images.add(connection, owner, activity, data)
+
+
+def figure_command(handler, needs_course=True):
+    """Envuelve los comandos de figuras: exige actividad propia (y su curso, cuando el agente necesita contexto)."""
+    def command(connection, owner, payload):
+        activity = require_activity(connection, owner, payload.get("activityId"), current_format=True)
+        if not needs_course:
+            return handler(connection, owner, activity, payload)
+        return handler(connection, owner, activity, payload, spend_guard, require_course(connection, owner, activity["courseId"]))
+    return command
+
+
+def get_image(connection, owner, payload):
+    activity = require_activity(connection, owner, payload.get("activityId"))
+    row = images.rows(connection, owner, activity["id"]).get(as_uuid(payload.get("imageId"), "imagen"))
+    if not row:
+        raise NotFound("Imagen no encontrada.")
+    content = images.image_storage.download(row["storage_path"])
+    return {"contentType": row["content_type"], "data": base64.b64encode(content).decode("ascii")}
 
 
 def regenerate_rubric(connection, owner, payload):
@@ -186,8 +227,9 @@ def export_pdf(connection, owner, payload):
     row = store.get_course(connection, owner, activity["courseId"])
     course = course_context(row) if row else {}
     kind = next((item for item in load_activity_types() if item["id"] == activity["document"]["actividad"]["tipo"]["id"]), {})
+    pictures = images.contents(connection, owner, activity) if which == "entregable" else {}
     try:
-        content = (render_pdf if file_format == "pdf" else render_docx)(activity["document"], course, kind, which)
+        content = (render_pdf if file_format == "pdf" else render_docx)(activity["document"], course, kind, which, pictures)
     except ValueError as error:
         raise ValidationError(str(error)) from None
     return {"filename": f"{which}-{activity['id'][:8]}.{file_format}", "pdf": base64.b64encode(content).decode("ascii")}
@@ -202,7 +244,12 @@ COMMANDS = {
     "get": lambda connection, owner, payload: require_activity(connection, owner, payload.get("activityId")),
     "update": update,
     "regenerate-rubric": regenerate_rubric,
-    "delete": lambda connection, owner, payload: {"deleted": store.delete_activity(connection, owner, as_uuid(payload.get("activityId"), "actividad"))},
+    "delete": delete,
+    "add-image": add_image,
+    "add-diagram": figure_command(figure_commands.diagram),
+    "add-illustration": figure_command(figure_commands.illustration, needs_course=False),
+    "image-questions": figure_command(figure_commands.questions),
+    "get-image": get_image,
     "export-pdf": export_pdf,
 }
 
@@ -215,11 +262,14 @@ def execute(database_or_input: str, raw_input: str | None = None) -> dict:
     local ni se abre SQLite.
     """
     raw_input = database_or_input if raw_input is None else raw_input
-    if len(raw_input.encode("utf-8")) > MAX_INPUT_BYTES:
+    size = len(raw_input.encode("utf-8"))
+    if size > MAX_IMAGE_INPUT_BYTES:
         return {"ok": False, "code": "validation", "message": "La solicitud es demasiado grande."}
     try:
         payload = as_dict(json.loads(raw_input), "solicitud")
         command, owner = payload.get("command"), payload.get("owner")
+        if size > MAX_INPUT_BYTES and command != "add-image":
+            return {"ok": False, "code": "validation", "message": "La solicitud es demasiado grande."}
         if command not in COMMANDS or not isinstance(owner, str) or not OWNER_PATTERN.match(owner):
             return {"ok": False, "code": "validation", "message": "Solicitud inválida."}
         with closing(store.connect()) as connection, connection:

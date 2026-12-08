@@ -1,10 +1,12 @@
 """Base común de todos los PDF: hoja UDP (logo, facultad, línea, numeración), tipografía y bloques reutilizables."""
+import io
 import json
 import re
 from pathlib import Path
 
 from fpdf import FPDF
 from fpdf.enums import MethodReturnValue
+from PIL import Image
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 INSTITUTION = json.loads((Path(__file__).resolve().parent.parent / "catalog" / "institution.json").read_text(encoding="utf-8"))
@@ -17,6 +19,26 @@ final finally float for if implements import instanceof int interface long new n
 return short static super switch this throw throws try void volatile while True False None and or not def lambda from
 with yield pass elif except del global var let function async await struct typedef include""".split())
 TOKEN = re.compile(r"(//.*|#.*|/\*.*?\*/)|(\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*')|\b([A-Za-z_]\w*)\b|(\b\d+(?:\.\d+)?\b)")
+
+
+IMAGE_WIDTHS = {"pequena": 0.4, "mediana": 0.65, "completa": 1.0}
+MAX_IMAGE_HEIGHT = 170  # mm: los diagramas de flujo son altos
+
+
+def image_box(content: bytes, size: str, available_width: float) -> tuple[float, float]:
+    """Ancho y alto en mm de una imagen, respetando su proporción (lo comparten el PDF y el Word)."""
+    with Image.open(io.BytesIO(content)) as image:
+        ratio = image.height / image.width
+    width = available_width * IMAGE_WIDTHS[size]
+    if width * ratio > MAX_IMAGE_HEIGHT:
+        width = MAX_IMAGE_HEIGHT / ratio
+    return width, width * ratio
+
+
+def figure_caption(number: int, caption: str | None) -> str:
+    """«Figura 2. Texto»: numerar permite que las preguntas citen la figura correcta."""
+    rest = re.sub(r"^\s*figura\s*\d*\s*[.:\-]?\s*", "", caption or "", flags=re.IGNORECASE)
+    return f"Figura {number}. {rest}" if rest else f"Figura {number}"
 
 
 def fmt(value) -> str:
@@ -34,6 +56,7 @@ class UdpPdf(FPDF):
         self.set_margins(20, 36, 20)
         self.set_auto_page_break(auto=True, margin=18)
         self.set_text_color(*INK)
+        self.figures = 0
 
     # ----- hoja institucional -----
     def header(self):
@@ -53,6 +76,30 @@ class UdpPdf(FPDF):
         self.set_text_color(*MUTED)
         self.cell(0, 5, str(self.page_no()), align="C")
         self.set_text_color(*INK)
+
+    # ----- imágenes -----
+    def pictures(self, references: list[dict], contents: dict):
+        for reference in references:
+            content = contents.get(reference["id"])
+            if not content:
+                continue
+            width, height = image_box(content, reference["tamano"], self.epw)
+            self.figures += 1
+            caption = figure_caption(self.figures, reference.get("leyenda"))
+            extra = 12
+            room = self.page_break_trigger - self.get_y() - extra
+            if height > room:
+                if room >= height * 0.8:  # cabe achicándola un poco: mejor que dejar media hoja en blanco
+                    width, height = width * room / height, room
+                else:
+                    self.add_page()
+            self.ln(2)
+            top = self.get_y()
+            self.image(io.BytesIO(content), x=self.l_margin + (self.epw - width) / 2, y=top, w=width, h=height,
+                       alt_text=reference["descripcion"])
+            self.set_y(top + height + 1.5)
+            self.text_block(caption, size=9, style="I", align="C", color=MUTED, line=4.5)
+            self.ln(2)
 
     # ----- texto -----
     def text_block(self, value: str, size: float = 11, style: str = "", align: str = "J", line: float = 5.3,

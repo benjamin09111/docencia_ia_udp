@@ -47,7 +47,9 @@ describe("Seguridad HTTP del módulo de actividades", { skip }, () => {
   test("sin sesión: todo responde 401", async () => {
     for (const [method, path] of [["GET", `/api/activities?courseId=${courseId}`], ["POST", "/api/activities"],
       ["GET", `/api/activities/${missingId}`], ["PUT", `/api/activities/${missingId}`], ["DELETE", `/api/activities/${missingId}`],
-      ["GET", `/api/activities/${missingId}/pdf`], ["POST", `/api/activities/${missingId}/rubric`]]) {
+      ["GET", `/api/activities/${missingId}/pdf`], ["POST", `/api/activities/${missingId}/rubric`],
+      ["POST", `/api/activities/${missingId}/images`], ["GET", `/api/activities/${missingId}/images/${missingId}`], ["POST", `/api/activities/${missingId}/diagrams`], ["POST", `/api/activities/${missingId}/illustrations`],
+      ["POST", `/api/activities/${missingId}/image-questions`]]) {
       const response = await request(path, { method, auth: false, headers: { "content-type": "application/json" }, body: method === "POST" || method === "PUT" ? "{}" : undefined });
       assert.equal(response.status, 401, `${method} ${path}`);
     }

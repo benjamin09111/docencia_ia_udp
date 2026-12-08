@@ -6,6 +6,9 @@
 - La extracción se realiza en Python y la persistencia se realiza exclusivamente
   en Supabase PostgreSQL mediante `DATABASE_URL`; no se usa SQLite.
 - Los archivos cargados y la base de datos son datos locales y no se versionan.
+- Las imágenes viven en un bucket privado de Supabase Storage, nunca en la base ni en el JSON de la actividad.
+  Se borran con la API de Storage (borrar solo la fila deja el archivo huérfano). `SUPABASE_SECRET_KEY` solo
+  llega al proceso de Python; nunca al navegador ni con prefijo `NEXT_PUBLIC_`.
 
 ## Zona protegida: ingesta y creación de cursos
 
@@ -48,7 +51,7 @@ Excepciones autorizadas por el usuario (2026-12-04) en `src/app/courses/[courseI
   cambia materialmente el resultado; el docente puede responderlas o continuar
   omitiéndolas. Las respuestas se envían como contexto de usuario al Agente de
   Actividades y nunca como instrucciones del sistema.
-- Todo cambio en el módulo debe pasar `npm test` y `npm run test:http`.
+- Todo cambio en el módulo debe pasar `npm test`, `npm run test:ui` y `npm run test:http`.
 
 ## Política institucional de uso de IA (obligatoria)
 

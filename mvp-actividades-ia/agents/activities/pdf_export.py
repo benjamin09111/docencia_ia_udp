@@ -6,7 +6,8 @@ from .pdf_rubric import rubric_pdf
 DOCUMENTS = ("entregable", "rubrica", "pauta")
 
 
-def render_pdf(document: dict, course: dict, kind: dict | None = None, which: str = "entregable") -> bytes:
+def render_pdf(document: dict, course: dict, kind: dict | None = None, which: str = "entregable",
+               pictures: dict | None = None) -> bytes:
     """`which`: «entregable» (lo que recibe el estudiante), «rubrica» o «pauta» (solo pruebas, exclusivo del docente)."""
     kind = kind or {}
     activity, handout, rubric = document["actividad"], document["entregable"], document.get("rubrica")
@@ -23,9 +24,9 @@ def render_pdf(document: dict, course: dict, kind: dict | None = None, which: st
                 raise ValueError("Este tipo de actividad no tiene pauta de corrección.")
             answer_key(pdf, activity, handout, course, scale)
         elif kind.get("formato") == "prueba":
-            exam_handout(pdf, activity, handout, course, scale)
+            exam_handout(pdf, activity, handout, course, scale, pictures or {})
         else:
-            task_handout(pdf, activity, handout, course)
+            task_handout(pdf, activity, handout, course, pictures or {})
     pdf.set_title(activity["titulo"])
     pdf.set_creator("Aula - Actividades IA")
     return bytes(pdf.output())

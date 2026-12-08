@@ -2,20 +2,21 @@ import "server-only";
 import { spawn } from "child_process";
 import path from "path";
 
-export type FlowCommand = "wizard-options" | "clarify" | "generate" | "regenerate" | "list" | "get" | "update" | "regenerate-rubric" | "delete" | "export-pdf";
+export type FlowCommand = "wizard-options" | "clarify" | "generate" | "regenerate" | "list" | "get" | "update" | "regenerate-rubric" | "delete" | "export-pdf" | "add-image" | "get-image" | "add-diagram" | "add-illustration" | "image-questions";
 export type FlowErrorCode = "validation" | "not_found" | "out_of_scope" | "agent_failed" | "internal";
 export type FlowResult<T> = { ok: true; data: T } | { ok: false; code: FlowErrorCode; message: string };
 
 const appRoot = process.cwd();
 const scriptPath = path.join(appRoot, "agents", "activity_flow.py");
-const timeouts: Partial<Record<FlowCommand, number>> = { generate: 240_000, "regenerate-rubric": 150_000, "export-pdf": 30_000 };
-const maxOutputBytes = 8_000_000;
+const timeouts: Partial<Record<FlowCommand, number>> = { generate: 240_000, "regenerate-rubric": 150_000, "export-pdf": 90_000, "add-image": 60_000, "add-diagram": 170_000, "add-illustration": 170_000, "image-questions": 150_000, "get-image": 30_000, delete: 60_000, update: 60_000 };
+const maxOutputBytes = 24_000_000;
 
 // Solo estas variables llegan al proceso de agentes (nunca SESSION_SECRET ni otras credenciales).
 const forwardedEnv = ["PATH", "Path", "SYSTEMROOT", "SystemRoot", "TEMP", "TMP", "HOME", "USERPROFILE", "APPDATA",
   "LOCALAPPDATA", "OPENROUTER_API_KEY", "ACTIVITY_AGENT_MODEL", "RUBRIC_AGENT_MODEL", "FALLBACK_AGENT_MODEL", "AGENT_TIMEOUT_SECONDS",
   "ACTIVITY_REVIEW", "REVIEW_AGENT_MODEL", "GENDER_REVIEW", "GENDER_AGENT_MODEL",
-  "AI_POLICY_APPROVED", "AI_POLICY_OWNER", "AI_POLICY_PURPOSE", "DATABASE_URL", "ACTIVITY_DAILY_LIMIT"];
+  "AI_POLICY_APPROVED", "AI_POLICY_OWNER", "AI_POLICY_PURPOSE", "DATABASE_URL", "ACTIVITY_DAILY_LIMIT", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "IMAGE_AGENT_MODEL", "IMAGE_FALLBACK_MODEL", "IMAGE_QUALITY",
+  "IMAGE_DAILY_LIMIT", "IMAGE_TIMEOUT_SECONDS"];
 
 function agentEnv() {
   const env: Record<string, string> = { PYTHONIOENCODING: "utf-8", PYTHONDONTWRITEBYTECODE: "1" };

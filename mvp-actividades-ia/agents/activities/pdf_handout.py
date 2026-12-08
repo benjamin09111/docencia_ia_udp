@@ -40,7 +40,7 @@ def task_title(pdf: UdpPdf, activity: dict, course: dict):
     pdf.ln(8)
 
 
-def task_handout(pdf: UdpPdf, activity: dict, handout: dict, course: dict):
+def task_handout(pdf: UdpPdf, activity: dict, handout: dict, course: dict, pictures: dict):
     """Formato «guía de tarea»: problemas numerados con especificaciones y ejemplos en recuadro, y condiciones de entrega."""
     task_title(pdf, activity, course)
     pdf.text_block(handout["presentacion"])
@@ -49,6 +49,7 @@ def task_handout(pdf: UdpPdf, activity: dict, handout: dict, course: dict):
     for number, section in enumerate(handout["secciones"], start=1):
         pdf.heading(f"{number}.- {section['titulo']}", size=12.5, space=5)
         pdf.rich(section["contenido"])
+        pdf.pictures(section.get("imagenes", []), pictures)
         if section.get("especificaciones"):
             pdf.heading("Especificaciones:", size=11, style="BI", space=1)
             pdf.list_items(section["especificaciones"])
@@ -101,7 +102,7 @@ def exam_front(pdf: UdpPdf, activity: dict, handout: dict, course: dict):
     pdf.rule(3)
 
 
-def exam_handout(pdf: UdpPdf, activity: dict, handout: dict, course: dict, scale: str):
+def exam_handout(pdf: UdpPdf, activity: dict, handout: dict, course: dict, scale: str, pictures: dict):
     exam_front(pdf, activity, handout, course)
     pdf.text_block(handout["presentacion"], size=10.5)
     for number, section in enumerate(handout["secciones"], start=1):
@@ -109,6 +110,7 @@ def exam_handout(pdf: UdpPdf, activity: dict, handout: dict, course: dict, scale
             pdf.add_page()
         pdf.heading(f"Pregunta {number}: {section['titulo']}", size=11.5, space=3)
         pdf.rich(section["contenido"], size=10.5)
+        pdf.pictures(section.get("imagenes", []), pictures)
         for index, example in enumerate(section.get("ejemplos", []), start=1):
             pdf.box([(f"Ejemplo {index}:", "B"), (f"Input: {example['entrada']}", ""), (f"Output: {example['salida']}", "")], size=10)
         pdf.list_items([f"{part['texto']} [{points_label(part['puntos'], scale)}]" for part in section.get("partes", [])],

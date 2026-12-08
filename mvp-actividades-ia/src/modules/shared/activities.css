@@ -78,3 +78,15 @@
 .section-editor { margin: 1rem 0; padding: .8rem 1rem; border: .0625rem solid var(--line); border-radius: .35rem; }
 .section-editor legend { padding: 0 .4rem; font-weight: 700; }
 .section-editor .discount-row { grid-template-columns: 1fr 1fr 1.4fr; }
+.section-editor .discount-row:has(> .icon-button) { grid-template-columns: 1fr 6rem auto; }
+
+/* Imágenes de la actividad */
+.section-images { margin-bottom: .5rem; }
+.image-row { display: grid; grid-template-columns: 11rem 1fr; gap: 1rem; align-items: start; margin-bottom: 1rem; padding: .8rem; border: .0625rem solid var(--line); border-radius: .35rem; }
+.image-row img { width: 100%; max-height: 11rem; object-fit: contain; }
+.handout-image { margin: .8rem auto; text-align: center; }
+.handout-image img { max-width: 100%; max-height: 28rem; }
+.handout-image.pequena { width: 40%; }.handout-image.mediana { width: 65%; }.handout-image.completa { width: 100%; }
+.handout-image figcaption { margin-top: .3rem; color: var(--muted); font-size: .8rem; font-style: italic; }
+.figure-open { margin-bottom: 1rem; }
+.figure-request { margin-bottom: 1rem; padding: .8rem 1rem; background: var(--teal-pale); border-radius: .35rem; }

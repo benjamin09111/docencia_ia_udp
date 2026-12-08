@@ -26,7 +26,7 @@ export function ActivityView({ activity }: { activity: StoredActivity }) {
         corregirlo y aprobarlo antes de usarlo en clase, sobre todo el código, los ejemplos y la pauta de corrección.
         Puedes corregirlo con «Editar contenido».</p>
       {guiaDocente && <TeacherGuideSection guide={guiaDocente} />}
-      <StudentHandoutSection handout={entregable} objective={actividad.objetivo} number={handoutNumber}
+      <StudentHandoutSection activityId={activity.id} handout={entregable} objective={actividad.objetivo} number={handoutNumber}
         dueDate={actividad.fechaEntrega} exam={actividad.tipo.id === "prueba_solemne"} scale={rubrica?.escala ?? "nota"} />
       {rubrica ? <RubricSection rubric={rubrica} number={handoutNumber + 1} />
         : <p className="type-hint">Esta actividad no se califica, por lo que no tiene rúbrica.</p>}

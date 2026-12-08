@@ -1,10 +1,13 @@
 """Entregable del estudiante: secciones con estructura (especificaciones, ejemplos, partes con puntaje y pauta)."""
-from .guards import ValidationError, as_dict, as_list, as_number, reject_unknown_keys
+from .guards import ValidationError, as_dict, as_list, as_number, as_uuid, reject_unknown_keys
 
 HANDOUT_KEYS = {"presentacion", "secciones", "instrucciones", "entrega", "consideraciones"}
 SECTION_KEYS = {"titulo", "contenido", "especificaciones", "ejemplos", "partes", "pauta"}
 EXAMPLE_KEYS = {"entrada", "salida", "explicacion"}
 PART_KEYS = {"texto", "puntos"}
+IMAGE_KEYS = {"id", "descripcion", "leyenda", "tamano"}
+IMAGE_SIZES = ("pequena", "mediana", "completa")
+MAX_IMAGES_PER_SECTION, MAX_IMAGES = 3, 8
 
 
 def _text(value, field, max_length, min_length=1, keep_indent=False):
@@ -46,9 +49,27 @@ def _parts(raw, index, scored: bool) -> list[dict]:
     return result
 
 
-def validate_section(raw, index: int, kind: dict) -> dict:
+def _images(raw, index) -> list[dict]:
+    result = []
+    for number, item in enumerate(as_list(raw or [], f"imágenes de la sección {index}", 0, MAX_IMAGES_PER_SECTION), start=1):
+        label = f"imagen {number} de la sección {index}"
+        image = as_dict(item, label)
+        reject_unknown_keys(image, IMAGE_KEYS, label)
+        if image.get("tamano") not in IMAGE_SIZES:
+            raise ValidationError(f"El tamaño de la {label} no es válido.")
+        entry = {"id": as_uuid(image.get("id"), label), "tamano": image["tamano"],
+                 "descripcion": _text(image.get("descripcion"), f"descripción de la {label}", 200, 3)}
+        caption = _text(image.get("leyenda") or "", f"leyenda de la {label}", 200, 0)
+        if caption:
+            entry["leyenda"] = caption
+        result.append(entry)
+    return result
+
+
+def validate_section(raw, index: int, kind: dict, allow_images: bool = False) -> dict:
     section = as_dict(raw, f"sección {index}")
-    reject_unknown_keys(section, SECTION_KEYS, f"sección {index}")
+    # Solo el docente adjunta imágenes (edición manual): un agente que las devuelva es rechazado.
+    reject_unknown_keys(section, SECTION_KEYS | ({"imagenes"} if allow_images else set()), f"sección {index}")
     scored, with_key = bool(kind.get("puntajePorPregunta")), bool(kind.get("pauta"))
     result = {"titulo": _text(section.get("titulo"), f"título de la sección {index}", 120, 2),
               "contenido": _text(section.get("contenido"), f"contenido de la sección {index}", 4000, 5, keep_indent=True)}
@@ -63,15 +84,20 @@ def validate_section(raw, index: int, kind: dict) -> dict:
     for name, value in (("especificaciones", specs), ("ejemplos", examples), ("partes", parts), ("pauta", key if with_key else None)):
         if value:
             result[name] = value
+    images = _images(section.get("imagenes"), index) if allow_images else []
+    if images:
+        result["imagenes"] = images
     return result
 
 
-def validate_handout(raw, kind: dict, total_points=None) -> dict:
+def validate_handout(raw, kind: dict, total_points=None, allow_images: bool = False) -> dict:
     """Entregable para el estudiante: el documento que lee y desarrolla (va al PDF)."""
     handout = as_dict(raw, "entregable")
     reject_unknown_keys(handout, HANDOUT_KEYS, "entregable")
-    sections = [validate_section(item, index, kind) for index, item in enumerate(
+    sections = [validate_section(item, index, kind, allow_images) for index, item in enumerate(
         as_list(handout.get("secciones", []), "secciones", 0, 10), start=1)]
+    if sum(len(section.get("imagenes", [])) for section in sections) > MAX_IMAGES:
+        raise ValidationError(f"Una actividad admite como máximo {MAX_IMAGES} imágenes.")
     if kind.get("puntajePorPregunta") and sections:
         scored = round(sum(part["puntos"] for section in sections for part in section.get("partes", [])), 2)
         if total_points is not None and abs(scored - total_points) > 0.01:
