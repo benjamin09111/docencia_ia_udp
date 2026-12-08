@@ -141,18 +141,24 @@ def _requested(source: dict, params: dict, changes: str) -> str:
 
 def _strip_images(document: dict) -> dict:
     bare = copying.deepcopy(document)
+    bare.pop("logo", None)
     for section in bare["entregable"]["secciones"]:
         section.pop("imagenes", None)
     return bare
 
 
 def _save(connection, owner: str, source: dict, course_id: str, params: dict, document: dict, keep_images: bool) -> dict:
-    """Guarda la actividad nueva y le duplica las imágenes. Si algo falla, no queda una actividad a medias."""
+    """Guarda la actividad nueva y le duplica logo e imágenes. Si algo falla, no queda una actividad a medias."""
     created = store.insert_activity(connection, owner, course_id, params, _strip_images(document))
-    if not (keep_images and images.referenced(source["document"])):
+    # El logo acompaña siempre a la versión nueva; las figuras, solo si el docente quiere conservarlas.
+    wanted = source["document"]
+    if not keep_images:
+        logo = wanted.get("logo")
+        wanted = {**_strip_images(wanted), **({"logo": logo} if logo else {})}
+    if not images.used(wanted):
         return created
     try:
-        cloned = images.clone(connection, owner, source, created)
+        cloned = images.clone(connection, owner, {**source, "document": wanted}, created)
         final = _strip_images(document)
         images.keep_images(cloned, final)
         return store.update_activity(connection, owner, created["id"], final)

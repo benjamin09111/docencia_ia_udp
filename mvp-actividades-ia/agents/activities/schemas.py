@@ -1,10 +1,10 @@
 """Esquemas estrictos de salida de los agentes y del documento de actividad editable."""
 from .content_rules import check_code_syntax, check_invented_length, check_workload
-from .guards import ValidationError, as_dict, as_int, as_list, clean_text, contains_secret, forbidden_output, reject_unknown_keys
+from .guards import ValidationError, as_dict, as_int, as_list, as_uuid, clean_text, contains_secret, forbidden_output, reject_unknown_keys
 from .handout_schema import HANDOUT_KEYS, validate_considerations, validate_handout  # noqa: F401 - reexportados
 from .rubric_schema import build_rubric, parse_edited_rubric, validate_criteria, validate_rubric_output  # noqa: F401
 
-DOCUMENT_KEYS = {"actividad", "guiaDocente", "entregable", "rubrica", "genderFeedback", "renovacion", "importacion", "conEstilo"}
+DOCUMENT_KEYS = {"actividad", "guiaDocente", "entregable", "rubrica", "genderFeedback", "renovacion", "importacion", "conEstilo", "logo"}
 GUIDE_KEYS = {"preparacion", "pasos", "cierre"}
 
 
@@ -122,6 +122,10 @@ def validate_document(raw) -> dict:
     result = {"actividad": validated, "guiaDocente": output["guiaDocente"], "entregable": output["entregable"], "rubrica": None}
     if isinstance(document.get("genderFeedback"), dict):
         result["genderFeedback"] = document["genderFeedback"]
+    if document.get("logo") is not None:  # sin «logo» los documentos llevan el de la institución
+        logo = as_dict(document["logo"], "logo")
+        reject_unknown_keys(logo, {"id"}, "logo")
+        result["logo"] = {"id": as_uuid(logo.get("id"), "logo")}
     if document.get("conEstilo") is True:
         result["conEstilo"] = True
     if document.get("renovacion") is not None:

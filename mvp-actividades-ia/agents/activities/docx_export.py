@@ -9,7 +9,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, RGBColor
 
-from .pdf_base import ASSETS, FENCE, INSTITUTION, LIST_ITEM, figure_caption, fmt, image_box
+from .pdf_base import ASSETS, FENCE, INSTITUTION, LIST_ITEM, figure_caption, fmt, image_box, logo_box
 from .pdf_handout import activity_meta, course_label, due_date_label, points_label
 from .pdf_rubric import groups_of, intro_text, version_label
 
@@ -24,7 +24,7 @@ def _shade(element, fill: str):
     properties.append(shading)
 
 
-def new_document(landscape: bool = False) -> Document:
+def new_document(landscape: bool = False, logo: bytes | None = None) -> Document:
     doc = Document()
     style = doc.styles["Normal"]
     style.font.name, style.font.size = "Arial", Pt(11)
@@ -34,7 +34,11 @@ def new_document(landscape: bool = False) -> Document:
     for side in ("left_margin", "right_margin"):
         setattr(section, side, Mm(20))
     header = section.header.paragraphs[0]
-    header.add_run().add_picture(str(ASSETS / INSTITUTION["logo"]), width=Mm(50))
+    if logo:
+        width, height = logo_box(logo)
+        header.add_run().add_picture(io.BytesIO(logo), width=Mm(width), height=Mm(height))
+    else:
+        header.add_run().add_picture(str(ASSETS / INSTITUTION["logo"]), width=Mm(50))
     header.add_run("\t\t" + INSTITUTION["facultad"]).font.size = Pt(10)
     return doc
 
@@ -179,13 +183,14 @@ def render_docx(document: dict, course: dict, kind: dict | None = None, which: s
                 pictures: dict | None = None) -> bytes:
     kind = kind or {}
     scale = (document.get("rubrica") or {}).get("escala", "nota")
+    logo = (pictures or {}).get((document.get("logo") or {}).get("id"))
     if which == "rubrica":
         if not document.get("rubrica"):
             raise ValueError("La actividad no tiene rúbrica.")
-        doc = new_document(landscape=len(document["rubrica"]["niveles"]) > 4)
+        doc = new_document(landscape=len(document["rubrica"]["niveles"]) > 4, logo=logo)
         rubric_docx(doc, document)
     else:
-        doc = new_document()
+        doc = new_document(logo=logo)
         if which == "pauta":
             if not kind.get("pauta"):
                 raise ValueError("Este tipo de actividad no tiene pauta de corrección.")

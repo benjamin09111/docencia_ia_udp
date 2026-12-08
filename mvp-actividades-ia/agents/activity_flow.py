@@ -240,7 +240,7 @@ def export_pdf(connection, owner, payload):
     row = store.get_course(connection, owner, activity["courseId"])
     course = course_context(row) if row else {}
     kind = next((item for item in load_activity_types() if item["id"] == activity["document"]["actividad"]["tipo"]["id"]), {})
-    pictures = images.contents(connection, owner, activity) if which == "entregable" else {}
+    pictures = images.contents(connection, owner, activity, figures=which == "entregable")
     try:
         content = (render_pdf if file_format == "pdf" else render_docx)(activity["document"], course, kind, which, pictures)
     except ValueError as error:

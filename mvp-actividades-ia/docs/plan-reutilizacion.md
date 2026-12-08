@@ -37,3 +37,5 @@ Hecha: pantalla «Mi agente». Con IA real, la guía cambió la forma de las pre
 ## Fase 4 · Logo en los documentos
 
 Elegir el logo de PDF y Word. Por defecto el de la UDP, indicándolo en pantalla.
+
+Hecha: se elige por actividad en «Editar contenido».

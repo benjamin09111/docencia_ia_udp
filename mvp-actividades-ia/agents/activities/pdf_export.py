@@ -12,12 +12,13 @@ def render_pdf(document: dict, course: dict, kind: dict | None = None, which: st
     kind = kind or {}
     activity, handout, rubric = document["actividad"], document["entregable"], document.get("rubrica")
     scale = (rubric or {}).get("escala", "nota")
+    logo = (pictures or {}).get((document.get("logo") or {}).get("id"))
     if which == "rubrica":
         if not rubric:
             raise ValueError("La actividad no tiene rúbrica.")
-        pdf = rubric_pdf(document, course)
+        pdf = rubric_pdf(document, course, logo)
     else:
-        pdf = UdpPdf()
+        pdf = UdpPdf(logo=logo)
         pdf.add_page()
         if which == "pauta":
             if not kind.get("pauta"):

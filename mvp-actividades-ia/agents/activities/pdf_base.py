@@ -35,6 +35,17 @@ def image_box(content: bytes, size: str, available_width: float) -> tuple[float,
     return width, width * ratio
 
 
+LOGO_WIDTH, LOGO_HEIGHT = 52, 16  # mm: caja del logo en el encabezado
+
+
+def logo_box(content: bytes) -> tuple[float, float]:
+    """Un logo propio de cualquier proporción cabe en la misma caja que el de la institución."""
+    with Image.open(io.BytesIO(content)) as image:
+        ratio = image.height / image.width
+    width = min(LOGO_WIDTH, LOGO_HEIGHT / ratio)
+    return width, width * ratio
+
+
 def figure_caption(number: int, caption: str | None) -> str:
     """«Figura 2. Texto»: numerar permite que las preguntas citen la figura correcta."""
     rest = re.sub(r"^\s*figura\s*\d*\s*[.:\-]?\s*", "", caption or "", flags=re.IGNORECASE)
@@ -47,7 +58,7 @@ def fmt(value) -> str:
 
 
 class UdpPdf(FPDF):
-    def __init__(self, orientation: str = "P"):
+    def __init__(self, orientation: str = "P", logo: bytes | None = None):
         super().__init__(orientation=orientation, format="A4")
         for style, name in (("", "Regular"), ("B", "Bold"), ("I", "Italic"), ("BI", "BoldItalic")):
             self.add_font("Sans", style, str(ASSETS / "fonts" / f"LiberationSans-{name}.ttf"))
@@ -57,10 +68,15 @@ class UdpPdf(FPDF):
         self.set_auto_page_break(auto=True, margin=18)
         self.set_text_color(*INK)
         self.figures = 0
+        self.logo = logo
 
     # ----- hoja institucional -----
     def header(self):
-        self.image(str(ASSETS / INSTITUTION["logo"]), x=20, y=9, w=52)
+        if self.logo:
+            width, height = logo_box(self.logo)
+            self.image(io.BytesIO(self.logo), x=20, y=9, w=width, h=height)
+        else:
+            self.image(str(ASSETS / INSTITUTION["logo"]), x=20, y=9, w=LOGO_WIDTH)
         self.set_font("Sans", size=10)
         self.set_text_color(*INK)
         self.set_xy(self.l_margin, 15)

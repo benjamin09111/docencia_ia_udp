@@ -17,21 +17,21 @@ Pedido: dividir por fases, con pruebas, asegurando que cada una funcione. Partir
 |---|---|---|
 | 1 | Reutilizar actividades guardadas en la app (copiar, o versión nueva con IA e informe) | Lista. Commit `b159a39`, sin subir |
 | 2 | Importar pruebas antiguas en PDF o Word como actividades editables | Lista. Commit `4e701ef`, sin subir |
-| 3 | «Mi agente»: guía de estilo editable sacada de mis pruebas (no se entrena un modelo) | Lista, con commit, sin subir |
-| 4 | Logo propio en PDF y Word (UDP por defecto) | Sin empezar |
+| 3 | «Mi agente»: guía de estilo editable sacada de mis pruebas (no se entrena un modelo) | Lista. Commit `9ea5e62`, sin subir |
+| 4 | Logo propio en PDF y Word (UDP por defecto) | Lista, con commit, sin subir |
 
 ## Qué quedó
 
 - **Importar PDF o Word**, en «Actividades creadas» de cada curso. La IA solo transcribe.
 - **Mi agente**, en la barra superior. Código: `agents/activities/teacher_style.py`, `style_agent.py`,
   `src/app/my-agent/`.
-- Ambas probadas con IA real usando pruebas inventadas. **Falta probarlas con pruebas mías de verdad.**
+- **Logo**, en «Editar contenido» de cada actividad.
+- Importar y Mi agente probadas con IA real usando pruebas inventadas. **Falta probarlas con pruebas mías de verdad.**
 
 ## Queda
 
-1. Fase 4: logo.
-2. Probar en el navegador «Reutilizar», «Importar» y «Mi agente» (yo).
-3. Subir a `staging` cuando yo lo pida.
+1. Probar en el navegador «Reutilizar», «Importar», «Mi agente» y el logo (yo).
+2. Subir a `staging` cuando yo lo pida.
 
 ## Cómo retomar
 
@@ -41,6 +41,6 @@ npm run dev -- -p 3100     # cerrar antes cualquier servidor viejo en el 3100
 npm test                   # necesita DATABASE_URL en el entorno; no correr dos suites a la vez
 ```
 
-Saldo en OpenRouter: US$ 4,07. Cada versión nueva con IA tarda entre 2 y 3 minutos.
+Cada versión nueva con IA tarda entre 2 y 3 minutos.
 
 Aparte, siguen pendientes los puntos de `mvp-actividades-ia/docs/recomendaciones.md`.

@@ -35,10 +35,10 @@ def groups_of(criteria: list[dict]) -> list[tuple[str | None, list[tuple[int, di
     return result
 
 
-def rubric_pdf(document: dict, course: dict) -> UdpPdf:
+def rubric_pdf(document: dict, course: dict, logo: bytes | None = None) -> UdpPdf:
     rubric, activity = document["rubrica"], document["actividad"]
     levels = rubric["niveles"]
-    pdf = UdpPdf(orientation="L" if len(levels) > 4 else "P")
+    pdf = UdpPdf(orientation="L" if len(levels) > 4 else "P", logo=logo)
     pdf.add_page()
     pdf.ln(4)
     pdf.set_font("Sans", "B", 18)

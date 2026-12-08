@@ -117,6 +117,8 @@ export type ActivityDocument = {
   importacion?: { archivo: string; avisos: string[] };
   /** Generada usando la guía de estilo del docente («Mi agente»). */
   conEstilo?: boolean;
+  /** Logo propio de PDF y Word (imagen de la actividad). Sin él se usa el de la UDP. */
+  logo?: { id: string };
 };
 
 export type ActivitySummary = { id: string; courseId: string; title: string; createdAt: string; updatedAt: string };

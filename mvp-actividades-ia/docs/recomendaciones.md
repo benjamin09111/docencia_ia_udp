@@ -38,6 +38,11 @@ Actualizado: 8 de diciembre de 2026. Marcar o borrar cada punto cuando se resuel
 - Volver a aprender reemplaza la guía, incluidas las correcciones hechas a mano.
 - Se aplica al crear y regenerar, no a «versión nueva con IA» (esa ya parte de una actividad tuya).
 
+## Logo
+
+- El logo se elige actividad por actividad. Si usarás siempre el mismo logo propio, convendría uno por docente.
+- El texto «Facultad de Ingeniería y Ciencias» es fijo (`agents/catalog/institution.json`).
+
 ## Costos y modelos
 
 - No subir `ACTIVITY_DAILY_LIMIT` (25) ni `IMAGE_DAILY_LIMIT` (10) sin revisar el saldo en OpenRouter.
