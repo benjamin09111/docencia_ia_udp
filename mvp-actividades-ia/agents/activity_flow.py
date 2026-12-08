@@ -12,7 +12,7 @@ import re
 import sys
 from contextlib import closing
 
-from activities import figure_commands, images, store
+from activities import figure_commands, images, reuse, store
 from activities.activity_agent import design_activity
 from activities.clarification_agent import ask as ask_clarifications
 from activities.agent_base import AgentFailed, OutOfScope
@@ -71,9 +71,7 @@ def generate(connection, owner, payload):
     spend_guard(connection, owner)
     course = course_context(row)
     document = generate_document(course, params)
-    stored_params = {key: value for key, value in params.items() if key not in ("activityType", "dynamic")} | {
-        "activityTypeId": params["activityType"]["id"], "dynamicId": params["dynamic"]["id"] if params["dynamic"] else None}
-    return store.insert_activity(connection, owner, row["id"], stored_params, document)
+    return store.insert_activity(connection, owner, row["id"], reuse.stored_from(params), document)
 
 
 def clarify(connection, owner, payload):
@@ -84,12 +82,13 @@ def clarify(connection, owner, payload):
     return ask_clarifications(course_context(row), params)
 
 
-def generate_document(course, params):
-    output = design_activity(course, params)
+def generate_document(course, params, base=None, changes="", previous_rubric=None, keep=None):
+    """Con `base` crea una versión nueva de esa actividad aplicando `changes`."""
+    output = design_activity(course, params, base=base, changes=changes, keep=keep)
     gender_feedback = output.pop("_genderFeedback", None)
     rubric = None
     if params["rubric"]:
-        levels, criteria = design_rubric(course, params, output, output["entregable"])
+        levels, criteria = design_rubric(course, params, output, output["entregable"], previous=previous_rubric)
         rubric = rubric_from(params["rubric"], levels, criteria)
     activity = {
         "titulo": output["titulo"],
@@ -111,26 +110,13 @@ def regenerate(connection, owner, payload):
     activity = require_activity(connection, owner, payload.get("activityId"), current_format=True)
     stored = store.stored_params(connection, owner, activity["id"])
     row = require_course(connection, owner, activity["courseId"])
-    request = {
-        "courseId": activity["courseId"], "contentIndex": stored.get("contentIndex"),
-        "activityDescription": stored.get("description"), "activityTypeId": stored.get("activityTypeId"),
-        "dynamicId": stored.get("dynamicId"), "peoplePerGroup": stored.get("peoplePerGroup"),
-        "modality": stored.get("modality"), "durationMinutes": stored.get("durationMinutes"),
-        "dueDate": stored.get("dueDate"), "rubric": stored.get("rubric"),
-        "genderReviewEnabled": stored.get("genderReviewEnabled", True),
-        "clarificationAnswers": stored.get("clarificationAnswers", []),
-        "examCreationMode": stored.get("examCreationMode", "general"),
-        "examQuestionCount": stored.get("examQuestionCount"),
-        "examQuestionPrompts": stored.get("examQuestionPrompts", []),
-    }
+    request = reuse.request_from_stored(activity, stored)
     request.update(as_dict(payload.get("request"), "solicitud"))
     params = validate_generation_request(request, store.course_contents(row))
     spend_guard(connection, owner)
     document = generate_document(course_context(row), params)
     images.keep_images(activity["document"], document)
-    stored_params = {key: value for key, value in params.items() if key not in ("activityType", "dynamic")} | {
-        "activityTypeId": params["activityType"]["id"], "dynamicId": params["dynamic"]["id"] if params["dynamic"] else None}
-    return store.update_activity(connection, owner, activity["id"], document, stored_params)
+    return store.update_activity(connection, owner, activity["id"], document, reuse.stored_from(params))
 
 
 def rubric_from(rubric_params: dict, levels, criteria) -> dict:
@@ -200,6 +186,20 @@ def get_image(connection, owner, payload):
     return {"contentType": row["content_type"], "data": base64.b64encode(content).decode("ascii")}
 
 
+def reuse_options(connection, owner, payload):
+    return reuse.options(connection, owner, require_activity(connection, owner, payload.get("activityId"), current_format=True))
+
+
+def reuse_activity(connection, owner, payload):
+    activity = require_activity(connection, owner, payload.get("activityId"), current_format=True)
+    row = require_course(connection, owner, payload.get("courseId"))
+
+    def build(course_row, params, base, changes, previous_rubric, keep):
+        return generate_document(course_context(course_row), params, base, changes, previous_rubric, keep)
+
+    return reuse.reuse(connection, owner, activity, payload, row, spend_guard, build)
+
+
 def regenerate_rubric(connection, owner, payload):
     """Reutiliza el paso «Rúbrica»: vuelve a ejecutar solo el Agente de Rúbricas sobre la actividad guardada."""
     activity = require_activity(connection, owner, payload.get("activityId"), current_format=True)
@@ -250,6 +250,8 @@ COMMANDS = {
     "add-illustration": figure_command(figure_commands.illustration, needs_course=False),
     "image-questions": figure_command(figure_commands.questions),
     "get-image": get_image,
+    "reuse-options": reuse_options,
+    "reuse": reuse_activity,
     "export-pdf": export_pdf,
 }
 

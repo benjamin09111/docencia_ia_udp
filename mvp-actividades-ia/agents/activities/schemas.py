@@ -4,7 +4,7 @@ from .guards import ValidationError, as_dict, as_int, as_list, clean_text, conta
 from .handout_schema import HANDOUT_KEYS, validate_considerations, validate_handout  # noqa: F401 - reexportados
 from .rubric_schema import build_rubric, parse_edited_rubric, validate_criteria, validate_rubric_output  # noqa: F401
 
-DOCUMENT_KEYS = {"actividad", "guiaDocente", "entregable", "rubrica", "genderFeedback"}
+DOCUMENT_KEYS = {"actividad", "guiaDocente", "entregable", "rubrica", "genderFeedback", "renovacion"}
 GUIDE_KEYS = {"preparacion", "pasos", "cierre"}
 
 
@@ -75,6 +75,19 @@ def validate_activity_output(raw: dict, duration_minutes, kind: dict, descriptio
     }
 
 
+def validate_renewal(raw) -> dict:
+    """Origen e informe de cambios de una versión nueva (solo se ve en pantalla)."""
+    from .renewal_report_agent import validate_report
+
+    data = as_dict(raw, "renovacion")
+    reject_unknown_keys(data, {"origen", "indicaciones", "informe"}, "renovacion")
+    return {
+        "origen": text(data.get("origen"), "origen", 160, 1),
+        "indicaciones": clean_text(data.get("indicaciones", ""), "indicaciones", 1500),
+        "informe": None if data.get("informe") is None else validate_report(data["informe"]),
+    }
+
+
 def validate_document(raw) -> dict:
     """Documento completo editado por el docente (PUT). Se revalida todo y se recalculan los derivados."""
     from .params import LIMITS, MODALITIES, activity_type, validate_dynamic, validate_levels, validate_schedule
@@ -109,6 +122,8 @@ def validate_document(raw) -> dict:
     result = {"actividad": validated, "guiaDocente": output["guiaDocente"], "entregable": output["entregable"], "rubrica": None}
     if isinstance(document.get("genderFeedback"), dict):
         result["genderFeedback"] = document["genderFeedback"]
+    if document.get("renovacion") is not None:
+        result["renovacion"] = validate_renewal(document["renovacion"])
     if not kind["requiereRubrica"]:
         if rubric_raw is not None:
             raise ValidationError(f"La actividad «{kind['titulo']}» no lleva rúbrica.")

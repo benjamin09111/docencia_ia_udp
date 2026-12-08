@@ -2,13 +2,13 @@ import "server-only";
 import { spawn } from "child_process";
 import path from "path";
 
-export type FlowCommand = "wizard-options" | "clarify" | "generate" | "regenerate" | "list" | "get" | "update" | "regenerate-rubric" | "delete" | "export-pdf" | "add-image" | "get-image" | "add-diagram" | "add-illustration" | "image-questions";
+export type FlowCommand = "wizard-options" | "clarify" | "generate" | "regenerate" | "list" | "get" | "update" | "regenerate-rubric" | "delete" | "export-pdf" | "add-image" | "get-image" | "add-diagram" | "add-illustration" | "image-questions" | "reuse-options" | "reuse";
 export type FlowErrorCode = "validation" | "not_found" | "out_of_scope" | "agent_failed" | "internal";
 export type FlowResult<T> = { ok: true; data: T } | { ok: false; code: FlowErrorCode; message: string };
 
 const appRoot = process.cwd();
 const scriptPath = path.join(appRoot, "agents", "activity_flow.py");
-const timeouts: Partial<Record<FlowCommand, number>> = { generate: 240_000, "regenerate-rubric": 150_000, "export-pdf": 90_000, "add-image": 60_000, "add-diagram": 170_000, "add-illustration": 170_000, "image-questions": 150_000, "get-image": 30_000, delete: 60_000, update: 60_000 };
+const timeouts: Partial<Record<FlowCommand, number>> = { generate: 240_000, reuse: 280_000, "regenerate-rubric": 150_000, "export-pdf": 90_000, "add-image": 60_000, "add-diagram": 170_000, "add-illustration": 170_000, "image-questions": 150_000, "get-image": 30_000, delete: 60_000, update: 60_000 };
 const maxOutputBytes = 24_000_000;
 
 // Solo estas variables llegan al proceso de agentes (nunca SESSION_SECRET ni otras credenciales).

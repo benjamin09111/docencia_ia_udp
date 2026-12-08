@@ -45,6 +45,12 @@ def get_course(connection, owner: str, course_id: str):
         return cursor.fetchone()
 
 
+def list_courses(connection, owner: str) -> list[dict]:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT id::text, name, code, contents FROM courses WHERE owner = %s ORDER BY created_at DESC", (owner,))
+        return cursor.fetchall()
+
+
 def course_contents(row) -> list[str]:
     contents = row.get("contents") if row else []
     return [str(item) for item in contents if str(item).strip()] if isinstance(contents, list) else []

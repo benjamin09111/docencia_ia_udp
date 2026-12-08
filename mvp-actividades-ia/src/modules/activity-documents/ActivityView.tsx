@@ -1,5 +1,6 @@
 import type { StoredActivity } from "../shared/activityTypes";
 import { ActivityActions } from "./ActivityActions";
+import { RenewalReport } from "./RenewalReport";
 import { dueDateLabel, RubricSection, StudentHandoutSection, TeacherGuideSection } from "./ActivitySections";
 
 /** Vista de solo lectura: guía docente (si aplica), entregable del estudiante y rúbrica (si aplica). */
@@ -25,6 +26,7 @@ export function ActivityView({ activity }: { activity: StoredActivity }) {
       <p className="type-hint" role="note">Contenido generado o apoyado por IA: la persona responsable debe revisarlo,
         corregirlo y aprobarlo antes de usarlo en clase, sobre todo el código, los ejemplos y la pauta de corrección.
         Puedes corregirlo con «Editar contenido».</p>
+      {activity.document.renovacion && <RenewalReport renewal={activity.document.renovacion} />}
       {guiaDocente && <TeacherGuideSection guide={guiaDocente} />}
       <StudentHandoutSection activityId={activity.id} handout={entregable} objective={actividad.objetivo} number={handoutNumber}
         dueDate={actividad.fechaEntrega} exam={actividad.tipo.id === "prueba_solemne"} scale={rubrica?.escala ?? "nota"} />

@@ -1,4 +1,5 @@
 """Imágenes de una actividad: alta, lectura, referencias dentro del documento y limpieza de archivos sin uso."""
+import copy
 import hashlib
 import logging
 import uuid
@@ -8,6 +9,7 @@ from .guards import ValidationError
 from .image_processing import process_image
 
 MAX_UPLOADS_PER_ACTIVITY = 24
+MAX_PER_SECTION = 3
 logger = logging.getLogger("activity_flow")
 
 
@@ -79,9 +81,35 @@ def keep_images(previous: dict, document: dict) -> None:
     if not new:
         return
     for index, section in enumerate(old):
-        if section.get("imagenes"):
-            target = new[min(index, len(new) - 1)]
-            target["imagenes"] = [*target.get("imagenes", []), *section["imagenes"]]
+        for image in section.get("imagenes", []):
+            preferred = new[min(index, len(new) - 1)]
+            # Si la sección ya está llena (la versión nueva tiene menos secciones), pasa a otra con espacio.
+            target = next((item for item in [preferred, *new] if len(item.get("imagenes", [])) < MAX_PER_SECTION), preferred)
+            target["imagenes"] = [*target.get("imagenes", []), image]
+
+
+def clone(connection, owner: str, source: dict, target: dict) -> dict:
+    """Duplica en `target` las imágenes que usa `source`. Devuelve el documento de origen con los nuevos identificadores."""
+    available = rows(connection, owner, source["id"])
+    document = copy.deepcopy(source["document"])
+    for section in document["entregable"]["secciones"]:
+        for reference in section.get("imagenes", []):
+            row = available.get(reference["id"])
+            if not row:
+                raise ValidationError("Una imagen de la actividad original ya no existe. Quítala y guarda antes de reutilizar.")
+            image_id = str(uuid.uuid4())
+            path = f"{target['id']}/{image_id}.{row['storage_path'].rsplit('.', 1)[-1]}"
+            image_storage.upload(path, image_storage.download(row["storage_path"]), row["content_type"])
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """INSERT INTO activity_images (id, owner, course_id, activity_id, storage_path, content_type,
+                                                    width, height, size_bytes, sha256, origin)
+                       SELECT %s, owner, %s, %s, %s, content_type, width, height, size_bytes, sha256, origin
+                       FROM activity_images WHERE id = %s AND owner = %s""",
+                    (image_id, target["courseId"], target["id"], path, reference["id"], owner))
+            connection.commit()
+            reference["id"] = image_id
+    return document
 
 
 def _delete(connection, found: list[dict]) -> None:

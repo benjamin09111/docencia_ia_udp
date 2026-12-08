@@ -63,7 +63,7 @@ def run_agent(name: str, model_env: str, role_prompt: str, data: dict, validate,
             try:
                 parsed = llm.parse_json_object(raw)
                 if parsed.get("fueraDeAlcance") is True:
-                    raise OutOfScope(str(parsed.get("motivo", ""))[:300])
+                    raise OutOfScope(f"{name}: {str(parsed.get('motivo', ''))[:300]}")
                 result = validate(parsed)
                 logger.info("%s: salida válida con %s (intento %s)", name, model, attempt)
                 return result

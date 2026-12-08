@@ -76,6 +76,20 @@ export type ActivityRubric = {
 };
 export type GenderFeedback = { enabled: boolean; hallazgos: string[]; correcciones: string[] };
 
+export type Renewal = {
+  origen: string; indicaciones: string;
+  informe: { cambios: string[]; seMantiene: string[]; pendientes: string[] } | null;
+};
+export type ReuseOptions = {
+  source: {
+    id: string; courseId: string; title: string; tipo: string; contenido: string; modalidad: string;
+    duracionMinutos: number | null; imagenes: number; secciones: string[]; pideDuracion: boolean; pideFechaEntrega: boolean;
+  };
+  courses: { id: string; name: string; code: string | null; contents: string[] }[];
+  modalities: string[];
+  limits: { durationMin: number; durationMax: number; changesMax: number };
+};
+
 /** Tres partes separadas: guía docente (solo pantalla), entregable del estudiante (PDF) y rúbrica. */
 export type ActivityDocument = {
   actividad: {
@@ -90,6 +104,8 @@ export type ActivityDocument = {
   /** null en actividades que no se califican (Recreativa). */
   rubrica: ActivityRubric | null;
   genderFeedback?: GenderFeedback;
+  /** Solo en versiones creadas a partir de otra actividad. No se exporta. */
+  renovacion?: Renewal;
 };
 
 export type ActivitySummary = { id: string; courseId: string; title: string; createdAt: string; updatedAt: string };

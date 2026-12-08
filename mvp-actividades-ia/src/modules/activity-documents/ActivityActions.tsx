@@ -31,6 +31,7 @@ export function ActivityActions({ activityId, courseId, hasRubric, hasKey = fals
     {hasKey && <a className="button secondary" href={`/api/activities/${activityId}/pdf?doc=pauta`}>PDF de la pauta (docente)</a>}
     {!legacy && <Link className="button secondary" href={`/courses/${courseId}/activities/${activityId}/content`}>Editar contenido</Link>}
     {hasRubric && <Link className="button secondary" href={`/courses/${courseId}/activities/${activityId}/edit`}>Regenerar rúbrica</Link>}
+    {!legacy && <Link className="button secondary" href={`/courses/${courseId}/activities/${activityId}/reuse`}>Reutilizar</Link>}
     <button className="button secondary danger-text" onClick={remove} disabled={busy}>{busy ? "Eliminando…" : "Eliminar"}</button>
     {error && <p className="notice error" role="alert">{error}</p>}
   </div>;

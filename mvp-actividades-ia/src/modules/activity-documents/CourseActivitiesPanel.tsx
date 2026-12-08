@@ -26,6 +26,7 @@ export async function CourseActivitiesPanel({ courseId, owner }: { courseId: str
            <a className="table-link" href={`/api/activities/${activity.id}/pdf`}>PDF</a>
            <a className="table-link" href={`/api/activities/${activity.id}/pdf?format=docx`}>Word</a>
            <Link className="table-link" href={`/courses/${courseId}/activities/${activity.id}/edit`}>Editar</Link>
+           <Link className="table-link" href={`/courses/${courseId}/activities/${activity.id}/reuse`}>Reutilizar</Link>
         </td>
       </tr>)}</tbody>
     </table>}

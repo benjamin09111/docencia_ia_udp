@@ -4,7 +4,7 @@ import { acquireGenerationSlot, errorResponse, flowResponse, guardRequest, isUui
 
 type Context = { params: Promise<{ activityId: string }> };
 
-/** Ruta común de las figuras con IA: sesión, mismo origen, límite de ritmo y solo los campos esperados. */
+/** Ruta común de las acciones sobre una actividad (figuras, reutilizar): sesión, mismo origen, límite de ritmo y solo los campos esperados. */
 export function figureRoute(command: FlowCommand, fields: string[], successStatus = 200) {
   return async function POST(request: Request, { params }: Context) {
     const guard = await guardRequest(request, { mutation: true });

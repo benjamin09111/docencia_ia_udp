@@ -1,7 +1,8 @@
 """Agente de Actividades: diseña UNA actividad de aula siguiendo exactamente los parámetros del docente."""
+import json
 import logging
 
-from . import gender_agent, review_agent
+from . import gender_agent, points, review_agent
 from .agent_base import AgentFailed, OutOfScope, run_agent
 from .guards import ValidationError
 from .schemas import validate_activity_output
@@ -80,6 +81,18 @@ Requisitos de calidad:
 - No incluyas campos para nombre, RUT ni sección del estudiante, ni el reglamento: el sistema los agrega cuando corresponde.
 - Español formal y claro (Chile), sin emojis.
 
+- Si los datos traen "actividadBase", creas una VERSIÓN NUEVA de esa actividad para aplicarla otra vez:
+  conserva el objetivo, la estructura, la cantidad de preguntas o problemas, los puntajes y la dificultad, pero cambia
+  los casos, datos, cifras y enunciados para que las respuestas anteriores no sirvan. "cambiosPedidos" tiene prioridad:
+  aplícalos todos (pueden agregar, quitar o modificar preguntas). Si pide no cambiar algo, cópialo igual.
+  En una prueba, si agregas o quitas preguntas, vuelve a repartir los puntos para que sigan sumando "puntajeTotal":
+  rebaja primero las preguntas que no te pidieron mantener; la pregunta nueva nunca suma puntos por sobre el total.
+  Cada pregunta, también las nuevas, lleva entre 1 y 4 "partes" con puntos y su "pauta".
+  Escribe TODO (presentación, enunciados, partes, instrucciones y entrega) según la "modalidad" actual: si es
+  Individual de "tú", aunque la actividad base hablara de "ustedes", y al revés.
+  "seccionesIntocables" son los números de las secciones que deben quedar idénticas y en la misma posición.
+  Si una sección trae "figuras", esa imagen se imprimirá sin cambios: mantén en esa sección el caso y los datos que
+  la figura muestra y no escribas el campo "figuras" en tu respuesta.
 - Si los datos traen "correccionesSolicitadas" y "borradorAnterior", corrige exactamente esos problemas conservando lo
   demás del borrador, y devuelve la actividad completa en el mismo formato.
 - Si los datos traen "correccionesPerspectivaGenero", aplica esas correcciones para eliminar sesgos o barreras
@@ -118,7 +131,8 @@ Formato de respuesta (JSON; los campos marcados "opcional" se omiten cuando no c
 """
 
 
-def design_activity(course: dict, params: dict, review: bool | None = None) -> dict:
+def design_activity(course: dict, params: dict, review: bool | None = None, base: dict | None = None,
+                    changes: str = "", keep: dict | None = None) -> dict:
     kind = params["activityType"]
     with_guide = bool(kind.get("guiaDocente"))
     with_considerations = bool(kind.get("consideraciones"))
@@ -141,11 +155,19 @@ def design_activity(course: dict, params: dict, review: bool | None = None) -> d
            if params.get("examCreationMode") == "detallada" else {}),
         "incluirGuiaDocente": with_guide,
         "incluirConsideraciones": with_considerations,
+        **({"actividadBase": base, "cambiosPedidos": changes or "Ninguno en particular."} if base else {}),
+        **({"seccionesIntocables": sorted(index + 1 for index in keep)} if keep else {}),
     }
+    # Un requisito que ya estaba en la actividad base o que pide el docente no es «inventado» por el agente.
+    reference = params["description"] if not base else f"{params['description']}\n{changes}\n{json.dumps(base, ensure_ascii=False)}"
 
     def generate(extra: dict | None = None) -> dict:
         def validate(raw):
-            output = validate_activity_output(raw, params["durationMinutes"], kind, params["description"], total_points)
+            if keep:
+                points.restore(raw, keep)
+            if base and total_points:
+                points.rebalance(raw, base, total_points)
+            output = validate_activity_output(raw, params["durationMinutes"], kind, reference, total_points)
             if params.get("examCreationMode") == "detallada":
                 expected = params["examQuestionCount"]
                 actual = len(output["entregable"]["secciones"])

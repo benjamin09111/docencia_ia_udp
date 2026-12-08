@@ -35,6 +35,8 @@ Reglas obligatorias (las fija el docente, no las cambias):
   distintas del entregable (por ejemplo "Programa" e "Informe"); si lo usas, TODOS los criterios llevan grupo y los de un
   mismo grupo van seguidos. Si no hay partes distintas, no uses grupos.
 - Considera las indicaciones del docente si existen. Español formal (Chile), sin emojis.
+- Si existe "rubricaAnterior" (la actividad es una versión nueva), conserva sus niveles, criterios y puntajes, y ajusta
+  solo lo que ya no corresponda a la nueva actividad.
 
 Ejemplo del estilo de un criterio con 4 niveles (otro tema, solo como referencia de redacción):
 {"nombre": "Normalización de variables", "descripcion": "Escala las variables antes de modelar.", "puntaje": 5,
@@ -64,7 +66,8 @@ def _parts_summary(handout: dict) -> list[str]:
     return summary
 
 
-def design_rubric(course: dict, params: dict, activity: dict, handout: dict) -> tuple[list[dict], list[dict]]:
+def design_rubric(course: dict, params: dict, activity: dict, handout: dict,
+                  previous: dict | None = None) -> tuple[list[dict], list[dict]]:
     """Devuelve (niveles, criterios) validados. Evalúa lo que el estudiante entrega según su entregable."""
     rubric = params["rubric"]
     parts = _parts_summary(handout)
@@ -94,6 +97,12 @@ def design_rubric(course: dict, params: dict, activity: dict, handout: dict) -> 
             "referenciasInstitucionales": INSTITUTION.get("descuentosSugeridos", []),
         },
     }
+    if previous:
+        data["rubricaAnterior"] = {
+            "niveles": [{"nombre": neutralize(level["nombre"]), "porcentaje": level["porcentaje"]} for level in previous["niveles"]],
+            "criterios": [{"nombre": neutralize(item["nombre"]), "descripcion": neutralize(item["descripcion"]),
+                           "puntaje": item["puntaje"]} for item in previous["criterios"]],
+        }
     return run_agent(
         name="agente-rubricas",
         model_env="RUBRIC_AGENT_MODEL",

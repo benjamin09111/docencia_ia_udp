@@ -20,6 +20,9 @@ Revisa solo estos puntos:
    el código de la pauta resuelve lo que pide la pregunta y su análisis de complejidad es exacto. Un resultado erróneo es un problema.
 8. Si las partes tienen "puntos", están repartidos de forma razonable según la dificultad.
 
+Si "indicacionesDocente" trae "Cambios pedidos para esta versión nueva", esos cambios mandan sobre lo anterior (cantidad de
+preguntas incluida): un cambio pedido que no se aplicó ES un problema; uno aplicado nunca lo es.
+
 Si no encuentras problemas reales, aprueba. No inventes problemas ni hagas observaciones de estilo.
 Formato de respuesta (JSON):
 {"aprobado": true, "problemas": []}
