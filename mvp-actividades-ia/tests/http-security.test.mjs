@@ -49,7 +49,7 @@ describe("Seguridad HTTP del módulo de actividades", { skip }, () => {
       ["GET", `/api/activities/${missingId}`], ["PUT", `/api/activities/${missingId}`], ["DELETE", `/api/activities/${missingId}`],
       ["GET", `/api/activities/${missingId}/pdf`], ["POST", `/api/activities/${missingId}/rubric`],
       ["POST", `/api/activities/${missingId}/images`], ["GET", `/api/activities/${missingId}/images/${missingId}`], ["POST", `/api/activities/${missingId}/diagrams`], ["POST", `/api/activities/${missingId}/illustrations`],
-      ["POST", `/api/activities/${missingId}/image-questions`], ["POST", `/api/activities/${missingId}/reuse`]]) {
+      ["POST", `/api/activities/${missingId}/image-questions`], ["POST", `/api/activities/${missingId}/reuse`], ["POST", "/api/activities/import"]]) {
       const response = await request(path, { method, auth: false, headers: { "content-type": "application/json" }, body: method === "POST" || method === "PUT" ? "{}" : undefined });
       assert.equal(response.status, 401, `${method} ${path}`);
     }
@@ -75,6 +75,23 @@ describe("Seguridad HTTP del módulo de actividades", { skip }, () => {
     await assertSafeError(await postJson(`/api/activities/${missingId}/reuse`, body), 404);
     await assertSafeError(await postJson("/api/activities/no-es-uuid/reuse", body), 404);
     await assertSafeError(await postJson(`/api/activities/${missingId}/reuse`, { ...body, changes: "x".repeat(9000) }), 413);
+  });
+
+  test("importar: otro origen, formato y archivo inválidos", async () => {
+    const form = (content, extra = {}) => {
+      const data = new FormData();
+      for (const [key, value] of Object.entries({ courseId, contentIndex: 0, activityTypeId: "prueba_solemne", modality: "Individual",
+        durationMinutes: 60, totalPoints: 40, passPercent: 60, ...extra })) data.set(key, String(value));
+      data.set("file", new Blob([content]), "prueba.pdf");
+      return data;
+    };
+    const post = (body, options = {}) => request("/api/activities/import", { method: "POST", body, ...options });
+    assert.equal((await post(form("x"), { origin: "https://evil.example" })).status, 403);
+    assert.equal((await postJson("/api/activities/import", {})).status, 415);
+    await assertSafeError(await post(form("esto no es un pdf")), 400);
+    await assertSafeError(await post(form("%PDF-1.7 roto")), 400);
+    await assertSafeError(await post(form("x", { courseId: "no-es-uuid" })), 404);
+    await assertSafeError(await post(form("a".repeat(6 * 1024 * 1024))), 413);
   });
 
   test("formato: content-type, tamaño y JSON inválidos", async () => {

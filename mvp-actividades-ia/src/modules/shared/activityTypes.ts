@@ -106,6 +106,8 @@ export type ActivityDocument = {
   genderFeedback?: GenderFeedback;
   /** Solo en versiones creadas a partir de otra actividad. No se exporta. */
   renovacion?: Renewal;
+  /** Solo en actividades importadas desde un archivo. No se exporta. */
+  importacion?: { archivo: string; avisos: string[] };
 };
 
 export type ActivitySummary = { id: string; courseId: string; title: string; createdAt: string; updatedAt: string };

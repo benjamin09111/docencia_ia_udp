@@ -27,6 +27,10 @@ export function ActivityView({ activity }: { activity: StoredActivity }) {
         corregirlo y aprobarlo antes de usarlo en clase, sobre todo el código, los ejemplos y la pauta de corrección.
         Puedes corregirlo con «Editar contenido».</p>
       {activity.document.renovacion && <RenewalReport renewal={activity.document.renovacion} />}
+      {activity.document.importacion && <section className="feedback-card activity-card">
+        <h2>Importada desde «{activity.document.importacion.archivo}»</h2>
+        <ul className="detail-list">{activity.document.importacion.avisos.map((note, index) => <li key={index}>{note}</li>)}</ul>
+      </section>}
       {guiaDocente && <TeacherGuideSection guide={guiaDocente} />}
       <StudentHandoutSection activityId={activity.id} handout={entregable} objective={actividad.objetivo} number={handoutNumber}
         dueDate={actividad.fechaEntrega} exam={actividad.tipo.id === "prueba_solemne"} scale={rubrica?.escala ?? "nota"} />

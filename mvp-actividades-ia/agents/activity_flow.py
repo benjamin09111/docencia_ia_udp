@@ -12,7 +12,7 @@ import re
 import sys
 from contextlib import closing
 
-from activities import figure_commands, images, reuse, store
+from activities import figure_commands, images, importer, reuse, store
 from activities.activity_agent import design_activity
 from activities.clarification_agent import ask as ask_clarifications
 from activities.agent_base import AgentFailed, OutOfScope
@@ -186,6 +186,17 @@ def get_image(connection, owner, payload):
     return {"contentType": row["content_type"], "data": base64.b64encode(content).decode("ascii")}
 
 
+def import_activity(connection, owner, payload):
+    row = require_course(connection, owner, payload.get("courseId"))
+
+    def build_rubric_for(course_row, request, output):
+        params = {"content": request["content"], "modality": request["modality"], "rubric": request["rubric"]}
+        levels, criteria = design_rubric(course_context(course_row), params, output, output["entregable"])
+        return rubric_from(request["rubric"], levels, criteria)
+
+    return importer.import_activity(connection, owner, payload, row, spend_guard, build_rubric_for)
+
+
 def reuse_options(connection, owner, payload):
     return reuse.options(connection, owner, require_activity(connection, owner, payload.get("activityId"), current_format=True))
 
@@ -252,6 +263,7 @@ COMMANDS = {
     "get-image": get_image,
     "reuse-options": reuse_options,
     "reuse": reuse_activity,
+    "import-activity": import_activity,
     "export-pdf": export_pdf,
 }
 
@@ -270,7 +282,7 @@ def execute(database_or_input: str, raw_input: str | None = None) -> dict:
     try:
         payload = as_dict(json.loads(raw_input), "solicitud")
         command, owner = payload.get("command"), payload.get("owner")
-        if size > MAX_INPUT_BYTES and command != "add-image":
+        if size > MAX_INPUT_BYTES and command not in ("add-image", "import-activity"):
             return {"ok": False, "code": "validation", "message": "La solicitud es demasiado grande."}
         if command not in COMMANDS or not isinstance(owner, str) or not OWNER_PATTERN.match(owner):
             return {"ok": False, "code": "validation", "message": "Solicitud inválida."}

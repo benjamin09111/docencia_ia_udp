@@ -20,7 +20,9 @@ borrar la original, nadie puede reutilizar actividades ajenas y la nueva versió
 
 Subir un archivo hecho fuera de la app y convertirlo en una actividad editable, que luego se puede reutilizar como en
 la fase 1. Incluye validar el archivo, extraer el texto, estructurarlo con IA sin inventar lo que no está y mostrarlo
-para corregir antes de guardar. No subir archivos con nombres, RUT ni notas de estudiantes.
+para corregir. No subir archivos con nombres, RUT ni notas de estudiantes.
+
+Hecha: se guarda como actividad con un recuadro de avisos y se corrige con «Editar contenido».
 
 ## Fase 3 · «Mi agente»: aprender de mis pruebas
 

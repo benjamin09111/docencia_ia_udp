@@ -179,6 +179,7 @@ def reuse(connection, owner: str, activity: dict, payload: dict, row: dict, spen
     if payload["mode"] == "copia":
         document = copying.deepcopy(source)
         document.pop("renovacion", None)
+        document.pop("importacion", None)
         document["actividad"] |= {"titulo": f"{source['actividad']['titulo'][:150]} (copia)", "contenido": params["content"],
                                   "fechaEntrega": params["dueDate"]}
         document = validate_document(document)

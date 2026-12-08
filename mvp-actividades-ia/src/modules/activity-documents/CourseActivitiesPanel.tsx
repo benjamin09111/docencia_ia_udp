@@ -12,7 +12,10 @@ export async function CourseActivitiesPanel({ courseId, owner }: { courseId: str
   return <article className="info-card activities-panel">
     <div className="table-heading">
       <div><h2>Actividades del curso</h2><p>Actividades con su rúbrica, generadas por los agentes.</p></div>
-      <Link className="button primary" href={`/courses/${courseId}/activities/new`}>+ Nueva actividad</Link>
+      <div className="activity-actions">
+        <Link className="button secondary" href={`/courses/${courseId}/activities/import`}>Importar PDF o Word</Link>
+        <Link className="button primary" href={`/courses/${courseId}/activities/new`}>+ Nueva actividad</Link>
+      </div>
     </div>
     {!result.ok && <p className="notice error">No se pudieron cargar las actividades.</p>}
     {result.ok && activities.length === 0 && <p className="empty-copy">Aún no hay actividades. Crea la primera con el wizard.</p>}

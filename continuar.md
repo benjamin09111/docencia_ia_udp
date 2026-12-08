@@ -15,36 +15,24 @@ Pedido: dividir por fases, con pruebas, asegurando que cada una funcione. Partir
 
 | Fase | Qué | Estado |
 |---|---|---|
-| 1 | Reutilizar actividades guardadas en la app (copiar, o versión nueva con IA e informe) | Construida y probada, **sin commit** |
-| 2 | Importar pruebas antiguas en PDF o Word como actividades editables | Sin empezar |
+| 1 | Reutilizar actividades guardadas en la app (copiar, o versión nueva con IA e informe) | Lista. Commit `b159a39`, sin subir |
+| 2 | Importar pruebas antiguas en PDF o Word como actividades editables | Lista, con commit, sin subir |
 | 3 | «Mi agente»: guía de estilo editable sacada de mis pruebas (no se entrena un modelo) | Sin empezar |
 | 4 | Logo propio en PDF y Word (UDP por defecto) | Sin empezar |
 
-## Fase 1: qué hay
+## Fase 2: qué hay
 
-- Acción **Reutilizar** en la lista y dentro de cada actividad.
-- **Copiar tal cual** (sin IA), en el mismo curso u otro, con rúbrica e imágenes.
-- **Versión nueva con IA**: «¿Qué debe cambiar?», casillas «Mantener exactamente igual» por pregunta e informe de qué
-  cambió, qué se mantiene y qué revisar. La original no se modifica.
-- Código: `agents/activities/reuse.py`, `points.py`, `renewal_report_agent.py`, `ReuseForm.tsx`, `RenewalReport.tsx`.
+- Botón **Importar PDF o Word** en «Actividades creadas» de cada curso.
+- La IA solo transcribe; los avisos dicen qué faltaba en el archivo o qué no coincide. La rúbrica es propuesta de la IA.
+- Código: `agents/activities/importer.py`, `document_text.py`, `import_agent.py`, `ImportForm.tsx`.
+- Probado con IA real en PDF y Word con pruebas inventadas. **Falta probarlo con una prueba mía de verdad.**
 
-**Sin commit.** Todo está solo en este computador.
+## Queda
 
-## Fase 1: probado (9 de diciembre)
+1. Probar los clics de «Reutilizar» e «Importar» en el navegador (yo).
+2. Subir las fases 1 y 2 a `staging` cuando yo lo pida.
 
-- `npm test`: 125 pruebas (2 omitidas, las de IA real). `test:ui` 4/4, `test:http` 12/12, tipos y compilación sin errores.
-- Pantalla «Reutilizar», copia, informe en pantalla y PDF a través de la app (sin IA).
-- Con IA real: cambios aplicados, pregunta fija idéntica, total de puntos respetado, imágenes y exportaciones.
-- El rechazo «fuera de alcance» no se reprodujo; ahora se reintenta una vez y el registro nombra al agente.
-
-## Fase 1: queda
-
-1. Probar los clics de la pantalla «Reutilizar» en el navegador (yo).
-2. Subir a `staging` cuando yo lo pida.
-3. Defectos menores del modelo vistos con IA real: el informe a veces agrega avisos de más, y las instrucciones pueden
-   salir en «usted» aunque la modalidad sea individual. A veces no aplica un cambio tal cual; el informe lo avisa.
-
-Siguiente: **fase 2** (importar pruebas en PDF o Word).
+Siguiente: **fase 3** («mi agente»: guía de estilo a partir de mis pruebas).
 
 ## Cómo retomar
 
