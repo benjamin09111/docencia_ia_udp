@@ -15,10 +15,10 @@ Pedido: dividir por fases, con pruebas, asegurando que cada una funcione. Partir
 
 | Fase | Qué | Estado |
 |---|---|---|
-| 1 | Reutilizar actividades guardadas en la app (copiar, o versión nueva con IA e informe) | Lista. Commit `b159a39`, sin subir |
-| 2 | Importar pruebas antiguas en PDF o Word como actividades editables | Lista. Commit `4e701ef`, sin subir |
-| 3 | «Mi agente»: guía de estilo editable sacada de mis pruebas (no se entrena un modelo) | Lista. Commit `9ea5e62`, sin subir |
-| 4 | Logo propio en PDF y Word (UDP por defecto) | Lista, en Configuración. Con commit, sin subir |
+| 1 | Reutilizar actividades guardadas en la app (copiar, o versión nueva con IA e informe) | Lista. Commit `b159a39`, en `staging` |
+| 2 | Importar pruebas antiguas en PDF o Word como actividades editables | Lista. Commit `4e701ef`, en `staging` |
+| 3 | «Mi agente»: guía de estilo editable sacada de mis pruebas (no se entrena un modelo) | Lista. Commit `9ea5e62`, en `staging` |
+| 4 | Logo propio en PDF y Word (UDP por defecto) | Lista, en Configuración. Con commit, en `staging` |
 
 ## Qué quedó
 
@@ -31,7 +31,7 @@ Pedido: dividir por fases, con pruebas, asegurando que cada una funcione. Partir
 ## Queda
 
 1. Probar en el navegador «Reutilizar», «Importar», «Mi agente» y el logo (yo).
-2. Subir a `staging` cuando yo lo pida.
+2. Las 4 fases ya están en `staging`.
 
 ## Cómo retomar
 
