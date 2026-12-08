@@ -1,25 +1,26 @@
-"""Logo de PDF y Word: el de la UDP por defecto; el propio sale en todos los documentos y acompaña a la actividad."""
+"""Logo de los documentos: el de la UDP por defecto; se elige en Configuración y vale para todos los PDF y Word."""
 import base64
 import io
 import json
 import unittest
 from unittest import mock
 
+import psycopg
 from docx import Document
 from PIL import Image
 from pypdf import PdfReader
 
-from tests.helpers import (APPROVED, COURSE_ID, OWNER, FakeLlm, exam_json, patched, rubric_json, temp_database,
-                           valid_request)
+from tests.helpers import (APPROVED, OWNER, FakeLlm, exam_json, patched, rubric_json, temp_database, valid_request)
 from activities.pdf_base import LOGO_HEIGHT, LOGO_WIDTH, logo_box
 from activity_flow import execute
 
 SIZE = (200, 150)
+OTHER = "pruebas.sandbox.otro"
 
 
-def png(size=SIZE) -> bytes:
+def png(size=SIZE, color=(30, 60, 90)) -> bytes:
     buffer = io.BytesIO()
-    Image.new("RGB", size, (30, 60, 90)).save(buffer, "PNG")
+    Image.new("RGB", size, color).save(buffer, "PNG")
     return buffer.getvalue()
 
 
@@ -27,7 +28,7 @@ class LogoTest(unittest.TestCase):
     def setUp(self):
         self.database = temp_database()
         self.files = {}
-        storage = "activities.images.image_storage."
+        storage = "activities.logos.image_storage."
         for patcher in (mock.patch(storage + "upload", lambda path, content, kind: self.files.__setitem__(path, content)),
                         mock.patch(storage + "download", lambda path: self.files[path]),
                         mock.patch(storage + "remove", lambda paths: [self.files.pop(path, None) for path in paths])):
@@ -48,11 +49,8 @@ class LogoTest(unittest.TestCase):
         return self.ok("generate", FakeLlm(exam_json(), APPROVED, rubric_json()),
                        request=valid_request(activityTypeId="prueba_solemne"))
 
-    def with_logo(self):
-        activity = self.create()
-        image = self.ok("add-image", activityId=activity["id"], data=base64.b64encode(png()).decode())
-        document = {**activity["document"], "logo": {"id": image["id"]}}
-        return self.ok("update", activityId=activity["id"], document=document)
+    def upload(self, content=None, filename="Mi facultad.png"):
+        return self.ok("logo-add", data=base64.b64encode(content or png()).decode(), filename=filename)
 
     def header_sizes(self, activity_id) -> list[tuple]:
         """Tamaño en píxeles de la imagen del encabezado de cada documento, en PDF y Word."""
@@ -68,36 +66,52 @@ class LogoTest(unittest.TestCase):
                     sizes.append(Image.open(io.BytesIO(blob)).size)
         return sizes
 
-    def test_own_logo_goes_in_every_document_and_can_be_removed(self):
-        activity = self.create()
-        default = self.header_sizes(activity["id"])
+    def test_default_is_udp_and_the_chosen_logo_applies_to_every_document(self):
+        before = self.create()
+        listed = self.ok("logo-list")
+        self.assertEqual((listed["selected"], [item["id"] for item in listed["platform"]], listed["own"]), ("udp", ["udp"], []))
+        default = self.header_sizes(before["id"])
         self.assertEqual(len(set(default)), 1)
-        self.assertNotIn(SIZE, default)
-        activity = self.with_logo()
-        self.assertEqual(self.header_sizes(activity["id"]), [SIZE] * 6)
-        document = {key: value for key, value in activity["document"].items() if key != "logo"}
-        self.ok("update", activityId=activity["id"], document=document)
-        self.assertEqual(self.files, {})
-        self.assertEqual(self.header_sizes(activity["id"]), default)
+        uploaded = self.upload()
+        own = uploaded["own"][0]
+        self.assertEqual((own["nombre"], uploaded["selected"]), ("Mi facultad", own["id"]))
+        # Vale para lo ya creado y para lo nuevo, sin tocar cada actividad.
+        self.assertEqual(self.header_sizes(before["id"]), [SIZE] * 6)
+        self.assertEqual(self.ok("logo-select", logoId="udp")["selected"], "udp")
+        self.assertEqual(self.header_sizes(before["id"]), default)
+        self.assertEqual(len(self.files), 1)  # elegir la UDP no borra el logo subido
 
-    def test_logo_follows_copies_new_versions_and_regeneration(self):
-        source = self.with_logo()
-        copy = self.ok("reuse", activityId=source["id"], mode="copia", courseId=COURSE_ID, contentIndex=1,
-                       durationMinutes=45, keepImages=False)
-        self.assertNotEqual(copy["document"]["logo"]["id"], source["document"]["logo"]["id"])
-        regenerated = self.ok("regenerate", FakeLlm(exam_json(), APPROVED, rubric_json()),
-                              activityId=source["id"], request={})
-        self.assertEqual(regenerated["document"]["logo"], source["document"]["logo"])
-        self.ok("delete", activityId=source["id"])
+    def test_several_logos_without_duplicates_and_deleting_the_one_in_use(self):
+        first = self.upload()["selected"]
+        second = self.upload(png(color=(200, 0, 0)), "Otro.png")["selected"]
+        repeated = self.upload()
+        self.assertEqual((len(repeated["own"]), repeated["selected"]), (2, first))
+        remaining = self.ok("logo-delete", logoId=first)
+        self.assertEqual((remaining["selected"], [item["id"] for item in remaining["own"]]), ("udp", [second]))
         self.assertEqual(len(self.files), 1)
-        self.assertEqual(self.header_sizes(copy["id"]), [SIZE] * 6)
+        self.assertEqual(self.ok("logo-get", logoId=second)["contentType"], "image/png")
+        self.assertEqual(self.ok("logo-get", logoId="udp")["contentType"], "image/png")
+        for number in range(5):
+            self.upload(png(color=(number, 0, 0)))
+        full = self.call("logo-add", data=base64.b64encode(png(color=(0, 99, 0))).decode())
+        self.assertEqual(full["code"], "validation")
 
-    def test_only_the_logo_of_this_activity_is_accepted(self):
-        source, other = self.with_logo(), self.create()
-        for logo in ({"id": source["document"]["logo"]["id"]}, {"id": "no-uuid"}, {"url": "x"}, "udp"):
-            result = self.call("update", activityId=other["id"], document={**other["document"], "logo": logo})
-            self.assertEqual(result["code"], "validation", logo)
-        self.assertFalse(self.call("export-pdf", owner="otro.docente", activityId=source["id"])["ok"])
+    def test_another_teacher_cannot_see_use_or_delete_my_logo(self):
+        def clean():
+            with psycopg.connect(self.database) as connection:
+                connection.execute("DELETE FROM teacher_settings WHERE owner = %s", (OTHER,))
+
+        self.addCleanup(clean)
+        mine = self.upload()["selected"]
+        other = self.ok("logo-list", owner=OTHER)
+        self.assertEqual((other["own"], other["selected"]), ([], "udp"))
+        for command in ("logo-get", "logo-select", "logo-delete"):
+            self.assertEqual(self.call(command, owner=OTHER, logoId=mine)["code"], "validation", command)
+        for payload in ({"logoId": "udp"}, {"logoId": "../x"}, {}):
+            self.assertEqual(self.call("logo-delete", **payload)["code"], "validation", payload)
+        self.assertEqual(self.call("logo-add", data="no es base64")["code"], "validation")
+        self.assertEqual(self.call("logo-add", data=base64.b64encode(b"hola").decode())["code"], "validation")
+        self.assertEqual(self.ok("logo-list")["selected"], mine)
 
     def test_any_proportion_fits_the_header(self):
         for size in ((800, 100), (100, 800), (300, 300)):

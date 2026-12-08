@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ActivityDocument, SectionImage, StoredActivity, StudentHandout } from "../shared/activityTypes";
 import { addQuestion, citeFigure } from "./addQuestion";
-import { LogoField } from "./LogoField";
 import { fromLines, SectionEditor } from "./SectionEditor";
 
 /** Edición manual del texto de la actividad (sin gastar IA). Al guardar, el servidor valida todo otra vez. */
@@ -18,7 +17,6 @@ export function ContentEditor({ activity, onSaved }: {
   const [objective, setObjective] = useState(activity.document.actividad.objetivo);
   const [handout, setHandout] = useState<StudentHandout>(activity.document.entregable);
   const [error, setError] = useState("");
-  const [logo, setLogo] = useState(activity.document.logo);
   const [busy, setBusy] = useState(false);
   const exam = activity.document.actividad.tipo.id === "prueba_solemne";
   const viewUrl = `/courses/${activity.courseId}/activities/${activity.id}`;
@@ -44,7 +42,7 @@ export function ContentEditor({ activity, onSaved }: {
   async function save() {
     setBusy(true);
     setError("");
-    const document = { ...activity.document, actividad: { ...activity.document.actividad, titulo: title, objetivo: objective }, entregable: handout, logo };
+    const document = { ...activity.document, actividad: { ...activity.document.actividad, titulo: title, objetivo: objective }, entregable: handout };
     const response = await fetch(`/api/activities/${activity.id}`, {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ document }),
     });
@@ -61,7 +59,6 @@ export function ContentEditor({ activity, onSaved }: {
   }
 
   return <div className="activity-card">
-    <LogoField activityId={activity.id} logo={logo} onChange={setLogo} />
     <label className="field">Título de la actividad<input value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} /></label>
     <label className="field">Objetivo<textarea rows={2} value={objective} maxLength={800} onChange={(event) => setObjective(event.target.value)} /></label>
     <label className="field">Presentación<textarea rows={3} value={handout.presentacion} maxLength={1500} onChange={(event) => patch({ presentacion: event.target.value })} /></label>

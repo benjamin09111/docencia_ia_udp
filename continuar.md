@@ -18,14 +18,14 @@ Pedido: dividir por fases, con pruebas, asegurando que cada una funcione. Partir
 | 1 | Reutilizar actividades guardadas en la app (copiar, o versión nueva con IA e informe) | Lista. Commit `b159a39`, sin subir |
 | 2 | Importar pruebas antiguas en PDF o Word como actividades editables | Lista. Commit `4e701ef`, sin subir |
 | 3 | «Mi agente»: guía de estilo editable sacada de mis pruebas (no se entrena un modelo) | Lista. Commit `9ea5e62`, sin subir |
-| 4 | Logo propio en PDF y Word (UDP por defecto) | Lista, con commit, sin subir |
+| 4 | Logo propio en PDF y Word (UDP por defecto) | Lista, en Configuración. Con commit, sin subir |
 
 ## Qué quedó
 
 - **Importar PDF o Word**, en «Actividades creadas» de cada curso. La IA solo transcribe.
 - **Mi agente**, en la barra superior. Código: `agents/activities/teacher_style.py`, `style_agent.py`,
   `src/app/my-agent/`.
-- **Logo**, en «Editar contenido» de cada actividad.
+- **Logo**, en **Configuración**: de la plataforma (UDP por defecto) o propios; vale para todos los documentos.
 - Importar y Mi agente probadas con IA real usando pruebas inventadas. **Falta probarlas con pruebas mías de verdad.**
 
 ## Queda

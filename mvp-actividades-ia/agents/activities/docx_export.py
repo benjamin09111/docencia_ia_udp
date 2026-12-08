@@ -38,7 +38,7 @@ def new_document(landscape: bool = False, logo: bytes | None = None) -> Document
         width, height = logo_box(logo)
         header.add_run().add_picture(io.BytesIO(logo), width=Mm(width), height=Mm(height))
     else:
-        header.add_run().add_picture(str(ASSETS / INSTITUTION["logo"]), width=Mm(50))
+        header.add_run().add_picture(str(ASSETS / INSTITUTION["logos"][0]["archivo"]), width=Mm(50))
     header.add_run("\t\t" + INSTITUTION["facultad"]).font.size = Pt(10)
     return doc
 
@@ -180,10 +180,9 @@ def rubric_docx(doc, document: dict):
 
 
 def render_docx(document: dict, course: dict, kind: dict | None = None, which: str = "entregable",
-                pictures: dict | None = None) -> bytes:
+                pictures: dict | None = None, logo: bytes | None = None) -> bytes:
     kind = kind or {}
     scale = (document.get("rubrica") or {}).get("escala", "nota")
-    logo = (pictures or {}).get((document.get("logo") or {}).get("id"))
     if which == "rubrica":
         if not document.get("rubrica"):
             raise ValueError("La actividad no tiene rúbrica.")

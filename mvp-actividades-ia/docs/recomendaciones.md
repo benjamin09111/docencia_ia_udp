@@ -40,7 +40,9 @@ Actualizado: 8 de diciembre de 2026. Marcar o borrar cada punto cuando se resuel
 
 ## Logo
 
-- El logo se elige actividad por actividad. Si usarás siempre el mismo logo propio, convendría uno por docente.
+- El logo se aplica al descargar: cambiarlo en Configuración afecta también a actividades antiguas.
+- El logo de la UDP es una marca de la universidad: antes de ofrecer la plataforma a otras instituciones o venderla,
+  pedir autorización y mostrarlo solo a cuentas UDP.
 - El texto «Facultad de Ingeniería y Ciencias» es fijo (`agents/catalog/institution.json`).
 
 ## Costos y modelos

@@ -1,7 +1,7 @@
 {
   "universidad": "Universidad Diego Portales",
   "facultad": "Facultad de Ingeniería y Ciencias",
-  "logo": "logo_udp.png",
+  "logos": [{"id": "udp", "nombre": "Universidad Diego Portales", "archivo": "logo_udp.png"}],
   "normasPrueba": [
     "Cada respuesta debe ser justificada con claridad.",
     "Durante el desarrollo de la prueba no se responde ningún tipo de pregunta.",

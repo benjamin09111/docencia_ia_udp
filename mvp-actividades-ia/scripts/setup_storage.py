@@ -1,4 +1,4 @@
-"""Crea (si faltan) las tablas de imágenes y de «Mi agente», y el bucket privado. Lee .env.local. Se puede repetir sin riesgo.
+"""Crea (si faltan) las tablas de imágenes, «Mi agente» y logos, y el bucket privado. Lee .env.local. Se puede repetir sin riesgo.
 
 Uso (desde mvp-actividades-ia): python scripts/setup_storage.py
 """
@@ -21,7 +21,7 @@ def main():
             os.environ.setdefault(key.strip(), value.strip())
     migrations = ROOT / "supabase" / "migrations"
     with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
-        for name in ("20261208_activity_images.sql", "20261209_teacher_style.sql"):
+        for name in ("20261208_activity_images.sql", "20261209_teacher_style.sql", "20261210_teacher_logos.sql"):
             connection.execute((migrations / name).read_text(encoding="utf-8"))
     existing = {item["name"]: item for item in json.loads(image_storage.request("GET", "bucket"))}
     if image_storage.BUCKET not in existing:
@@ -31,7 +31,7 @@ def main():
     elif existing[image_storage.BUCKET]["public"]:
         print("ATENCIÓN: el bucket existe y es PÚBLICO. Cámbialo a privado en Supabase.")
         return 1
-    print("Tablas activity_images y teacher_style y bucket privado listos.")
+    print("Tablas y bucket privado listos.")
     return 0
 
 

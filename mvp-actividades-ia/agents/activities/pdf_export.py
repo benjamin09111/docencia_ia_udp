@@ -7,12 +7,11 @@ DOCUMENTS = ("entregable", "rubrica", "pauta")
 
 
 def render_pdf(document: dict, course: dict, kind: dict | None = None, which: str = "entregable",
-               pictures: dict | None = None) -> bytes:
+               pictures: dict | None = None, logo: bytes | None = None) -> bytes:
     """`which`: «entregable» (lo que recibe el estudiante), «rubrica» o «pauta» (solo pruebas, exclusivo del docente)."""
     kind = kind or {}
     activity, handout, rubric = document["actividad"], document["entregable"], document.get("rubrica")
     scale = (rubric or {}).get("escala", "nota")
-    logo = (pictures or {}).get((document.get("logo") or {}).get("id"))
     if which == "rubrica":
         if not rubric:
             raise ValueError("La actividad no tiene rúbrica.")

@@ -38,4 +38,4 @@ Hecha: pantalla «Mi agente». Con IA real, la guía cambió la forma de las pre
 
 Elegir el logo de PDF y Word. Por defecto el de la UDP, indicándolo en pantalla.
 
-Hecha: se elige por actividad en «Editar contenido».
+Hecha: se elige en «Configuración», una vez para todos los documentos, entre los de la plataforma o los propios.

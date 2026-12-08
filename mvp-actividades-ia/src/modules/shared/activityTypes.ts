@@ -97,6 +97,10 @@ export type StyleOptions = {
   limits: { files: number; activities: number; rules: number; ruleChars: number };
 };
 
+export type LogoOptions = {
+  platform: { id: string; nombre: string }[]; own: { id: string; nombre: string }[]; selected: string; limit: number;
+};
+
 /** Tres partes separadas: guía docente (solo pantalla), entregable del estudiante (PDF) y rúbrica. */
 export type ActivityDocument = {
   actividad: {
@@ -117,8 +121,6 @@ export type ActivityDocument = {
   importacion?: { archivo: string; avisos: string[] };
   /** Generada usando la guía de estilo del docente («Mi agente»). */
   conEstilo?: boolean;
-  /** Logo propio de PDF y Word (imagen de la actividad). Sin él se usa el de la UDP. */
-  logo?: { id: string };
 };
 
 export type ActivitySummary = { id: string; courseId: string; title: string; createdAt: string; updatedAt: string };

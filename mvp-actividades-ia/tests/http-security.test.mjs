@@ -49,7 +49,7 @@ describe("Seguridad HTTP del módulo de actividades", { skip }, () => {
       ["GET", `/api/activities/${missingId}`], ["PUT", `/api/activities/${missingId}`], ["DELETE", `/api/activities/${missingId}`],
       ["GET", `/api/activities/${missingId}/pdf`], ["POST", `/api/activities/${missingId}/rubric`],
       ["POST", `/api/activities/${missingId}/images`], ["GET", `/api/activities/${missingId}/images/${missingId}`], ["POST", `/api/activities/${missingId}/diagrams`], ["POST", `/api/activities/${missingId}/illustrations`],
-      ["POST", `/api/activities/${missingId}/image-questions`], ["POST", `/api/activities/${missingId}/reuse`], ["POST", "/api/activities/import"], ["POST", "/api/style"], ["PUT", "/api/style"], ["DELETE", "/api/style"]]) {
+      ["POST", `/api/activities/${missingId}/image-questions`], ["POST", `/api/activities/${missingId}/reuse`], ["POST", "/api/activities/import"], ["POST", "/api/style"], ["PUT", "/api/style"], ["DELETE", "/api/style"], ["POST", "/api/logos"], ["PUT", "/api/logos"], ["GET", "/api/logos/udp"], ["DELETE", "/api/logos/00000000-0000-4000-8000-000000000000"]]) {
       const response = await request(path, { method, auth: false, headers: { "content-type": "application/json" }, body: method === "POST" || method === "PUT" ? "{}" : undefined });
       assert.equal(response.status, 401, `${method} ${path}`);
     }
@@ -107,6 +107,20 @@ describe("Seguridad HTTP del módulo de actividades", { skip }, () => {
     form.append("file", new Blob(["no soy un pdf"]), "x.pdf");
     await assertSafeError(await request("/api/style", { method: "POST", body: form }), 400);
     await assertSafeError(await request("/api/style", { method: "POST", body: new FormData() }), 400);
+  });
+
+  test("logos: otro origen, formato y datos inválidos", async () => {
+    const put = (body, options = {}) => request("/api/logos", { method: "PUT", body: JSON.stringify(body), ...options,
+      headers: { "content-type": "application/json" } });
+    assert.equal((await put({ logoId: "udp" }, { origin: "https://evil.example" })).status, 403);
+    assert.equal((await postJson("/api/logos", {})).status, 415);
+    await assertSafeError(await put({ logoId: "00000000-0000-4000-8000-000000000000" }), 400);
+    const form = new FormData();
+    form.append("file", new Blob(["no soy una imagen"]), "x.png");
+    await assertSafeError(await request("/api/logos", { method: "POST", body: form }), 400);
+    assert.equal((await request("/api/logos/..%2F..%2Fetc")).status, 404);
+    assert.equal((await request("/api/logos/udp", { method: "DELETE" })).status, 404);
+    assert.equal((await request("/api/logos/udp")).headers.get("content-type"), "image/png");
   });
 
   test("formato: content-type, tamaño y JSON inválidos", async () => {

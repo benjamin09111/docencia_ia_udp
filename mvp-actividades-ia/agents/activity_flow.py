@@ -12,7 +12,7 @@ import re
 import sys
 from contextlib import closing
 
-from activities import figure_commands, images, importer, reuse, store, teacher_style
+from activities import figure_commands, images, importer, logos, reuse, store, teacher_style
 from activities.activity_agent import design_activity
 from activities.clarification_agent import ask as ask_clarifications
 from activities.agent_base import AgentFailed, OutOfScope
@@ -240,9 +240,10 @@ def export_pdf(connection, owner, payload):
     row = store.get_course(connection, owner, activity["courseId"])
     course = course_context(row) if row else {}
     kind = next((item for item in load_activity_types() if item["id"] == activity["document"]["actividad"]["tipo"]["id"]), {})
-    pictures = images.contents(connection, owner, activity, figures=which == "entregable")
+    pictures = images.contents(connection, owner, activity) if which == "entregable" else {}
+    logo = logos.selected_content(connection, owner)
     try:
-        content = (render_pdf if file_format == "pdf" else render_docx)(activity["document"], course, kind, which, pictures)
+        content = (render_pdf if file_format == "pdf" else render_docx)(activity["document"], course, kind, which, pictures, logo)
     except ValueError as error:
         raise ValidationError(str(error)) from None
     return {"filename": f"{which}-{activity['id'][:8]}.{file_format}", "pdf": base64.b64encode(content).decode("ascii")}
@@ -269,6 +270,11 @@ COMMANDS = {
     "style-get": lambda connection, owner, payload: teacher_style.options(connection, owner),
     "style-learn": lambda connection, owner, payload: teacher_style.learn(connection, owner, payload, spend_guard),
     "style-save": teacher_style.save,
+    "logo-list": lambda connection, owner, payload: logos.overview(connection, owner),
+    "logo-add": logos.add,
+    "logo-select": logos.select,
+    "logo-delete": logos.delete,
+    "logo-get": logos.content,
     "style-delete": lambda connection, owner, payload: teacher_style.delete(connection, owner),
     "export-pdf": export_pdf,
 }
@@ -288,7 +294,7 @@ def execute(database_or_input: str, raw_input: str | None = None) -> dict:
     try:
         payload = as_dict(json.loads(raw_input), "solicitud")
         command, owner = payload.get("command"), payload.get("owner")
-        if size > MAX_INPUT_BYTES and command not in ("add-image", "import-activity", "style-learn"):
+        if size > MAX_INPUT_BYTES and command not in ("add-image", "import-activity", "style-learn", "logo-add"):
             return {"ok": False, "code": "validation", "message": "La solicitud es demasiado grande."}
         if command not in COMMANDS or not isinstance(owner, str) or not OWNER_PATTERN.match(owner):
             return {"ok": False, "code": "validation", "message": "Solicitud inválida."}

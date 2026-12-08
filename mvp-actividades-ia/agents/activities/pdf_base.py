@@ -76,7 +76,7 @@ class UdpPdf(FPDF):
             width, height = logo_box(self.logo)
             self.image(io.BytesIO(self.logo), x=20, y=9, w=width, h=height)
         else:
-            self.image(str(ASSETS / INSTITUTION["logo"]), x=20, y=9, w=LOGO_WIDTH)
+            self.image(str(ASSETS / INSTITUTION["logos"][0]["archivo"]), x=20, y=9, w=LOGO_WIDTH)
         self.set_font("Sans", size=10)
         self.set_text_color(*INK)
         self.set_xy(self.l_margin, 15)

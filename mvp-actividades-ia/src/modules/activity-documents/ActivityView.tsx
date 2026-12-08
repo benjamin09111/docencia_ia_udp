@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { StoredActivity } from "../shared/activityTypes";
 import { ActivityActions } from "./ActivityActions";
 import { RenewalReport } from "./RenewalReport";
@@ -26,8 +27,7 @@ export function ActivityView({ activity }: { activity: StoredActivity }) {
       <p className="type-hint" role="note">Contenido generado o apoyado por IA: la persona responsable debe revisarlo,
         corregirlo y aprobarlo antes de usarlo en clase, sobre todo el código, los ejemplos y la pauta de corrección.
         Puedes corregirlo con «Editar contenido».</p>
-      <p className="section-note">Logo de PDF y Word: {activity.document.logo ? "el que subiste" : "el de la UDP (por defecto)"}.
-        Se cambia en «Editar contenido».</p>
+      <p className="section-note">El logo de PDF y Word se elige en <Link href="/settings">Configuración</Link> (por defecto, el de la UDP).</p>
       {activity.document.conEstilo && <p className="section-note">Escrita siguiendo tu guía de estilo de «Mi agente».</p>}
       {activity.document.renovacion && <RenewalReport renewal={activity.document.renovacion} />}
       {activity.document.importacion && <section className="feedback-card activity-card">
