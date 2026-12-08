@@ -15,11 +15,11 @@ def main():
             cursor.execute(
                 """SELECT table_name FROM information_schema.tables
                    WHERE table_schema = 'public'
-                   AND table_name IN ('courses', 'course_documents', 'activities', 'ai_usage', 'activity_images')
+                   AND table_name IN ('courses', 'course_documents', 'activities', 'ai_usage', 'activity_images', 'teacher_style')
                    ORDER BY table_name"""
             )
             tables = [row[0] for row in cursor.fetchall()]
-    expected = {"courses", "course_documents", "activities", "ai_usage", "activity_images"}
+    expected = {"courses", "course_documents", "activities", "ai_usage", "activity_images", "teacher_style"}
     missing = expected.difference(tables)
     if missing:
         print(f"Faltan tablas de Supabase: {', '.join(sorted(missing))}")

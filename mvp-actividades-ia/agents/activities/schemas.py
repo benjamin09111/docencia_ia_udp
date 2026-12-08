@@ -4,7 +4,7 @@ from .guards import ValidationError, as_dict, as_int, as_list, clean_text, conta
 from .handout_schema import HANDOUT_KEYS, validate_considerations, validate_handout  # noqa: F401 - reexportados
 from .rubric_schema import build_rubric, parse_edited_rubric, validate_criteria, validate_rubric_output  # noqa: F401
 
-DOCUMENT_KEYS = {"actividad", "guiaDocente", "entregable", "rubrica", "genderFeedback", "renovacion", "importacion"}
+DOCUMENT_KEYS = {"actividad", "guiaDocente", "entregable", "rubrica", "genderFeedback", "renovacion", "importacion", "conEstilo"}
 GUIDE_KEYS = {"preparacion", "pasos", "cierre"}
 
 
@@ -122,6 +122,8 @@ def validate_document(raw) -> dict:
     result = {"actividad": validated, "guiaDocente": output["guiaDocente"], "entregable": output["entregable"], "rubrica": None}
     if isinstance(document.get("genderFeedback"), dict):
         result["genderFeedback"] = document["genderFeedback"]
+    if document.get("conEstilo") is True:
+        result["conEstilo"] = True
     if document.get("renovacion") is not None:
         result["renovacion"] = validate_renewal(document["renovacion"])
     if document.get("importacion") is not None:

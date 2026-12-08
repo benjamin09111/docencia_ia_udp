@@ -12,7 +12,7 @@ import re
 import sys
 from contextlib import closing
 
-from activities import figure_commands, images, importer, reuse, store
+from activities import figure_commands, images, importer, reuse, store, teacher_style
 from activities.activity_agent import design_activity
 from activities.clarification_agent import ask as ask_clarifications
 from activities.agent_base import AgentFailed, OutOfScope
@@ -70,7 +70,7 @@ def generate(connection, owner, payload):
     params = validate_generation_request(request, store.course_contents(row))
     spend_guard(connection, owner)
     course = course_context(row)
-    document = generate_document(course, params)
+    document = generate_document(course, params, style=teacher_style.active_rules(connection, owner))
     return store.insert_activity(connection, owner, row["id"], reuse.stored_from(params), document)
 
 
@@ -82,9 +82,9 @@ def clarify(connection, owner, payload):
     return ask_clarifications(course_context(row), params)
 
 
-def generate_document(course, params, base=None, changes="", previous_rubric=None, keep=None):
+def generate_document(course, params, base=None, changes="", previous_rubric=None, keep=None, style=None):
     """Con `base` crea una versión nueva de esa actividad aplicando `changes`."""
-    output = design_activity(course, params, base=base, changes=changes, keep=keep)
+    output = design_activity(course, params, base=base, changes=changes, keep=keep, style=style)
     gender_feedback = output.pop("_genderFeedback", None)
     rubric = None
     if params["rubric"]:
@@ -103,6 +103,8 @@ def generate_document(course, params, base=None, changes="", previous_rubric=Non
     document = {"actividad": activity, "guiaDocente": output["guiaDocente"], "entregable": output["entregable"], "rubrica": rubric}
     if gender_feedback is not None:
         document["genderFeedback"] = gender_feedback
+    if style:
+        document["conEstilo"] = True
     return document
 
 
@@ -114,7 +116,7 @@ def regenerate(connection, owner, payload):
     request.update(as_dict(payload.get("request"), "solicitud"))
     params = validate_generation_request(request, store.course_contents(row))
     spend_guard(connection, owner)
-    document = generate_document(course_context(row), params)
+    document = generate_document(course_context(row), params, style=teacher_style.active_rules(connection, owner))
     images.keep_images(activity["document"], document)
     return store.update_activity(connection, owner, activity["id"], document, reuse.stored_from(params))
 
@@ -264,6 +266,10 @@ COMMANDS = {
     "reuse-options": reuse_options,
     "reuse": reuse_activity,
     "import-activity": import_activity,
+    "style-get": lambda connection, owner, payload: teacher_style.options(connection, owner),
+    "style-learn": lambda connection, owner, payload: teacher_style.learn(connection, owner, payload, spend_guard),
+    "style-save": teacher_style.save,
+    "style-delete": lambda connection, owner, payload: teacher_style.delete(connection, owner),
     "export-pdf": export_pdf,
 }
 
@@ -282,7 +288,7 @@ def execute(database_or_input: str, raw_input: str | None = None) -> dict:
     try:
         payload = as_dict(json.loads(raw_input), "solicitud")
         command, owner = payload.get("command"), payload.get("owner")
-        if size > MAX_INPUT_BYTES and command not in ("add-image", "import-activity"):
+        if size > MAX_INPUT_BYTES and command not in ("add-image", "import-activity", "style-learn"):
             return {"ok": False, "code": "validation", "message": "La solicitud es demasiado grande."}
         if command not in COMMANDS or not isinstance(owner, str) or not OWNER_PATTERN.match(owner):
             return {"ok": False, "code": "validation", "message": "Solicitud inválida."}

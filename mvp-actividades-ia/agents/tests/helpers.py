@@ -28,6 +28,7 @@ def remove_test_data(database_url: str) -> None:
         connection.execute("DELETE FROM courses WHERE owner = %s", (OWNER,))
         connection.execute("DELETE FROM ai_usage WHERE owner = %s", (OWNER,))
         connection.execute("DELETE FROM activity_images WHERE owner = %s", (OWNER,))
+        connection.execute("DELETE FROM teacher_style WHERE owner = %s", (OWNER,))
 
 
 _cleanup_registered = False

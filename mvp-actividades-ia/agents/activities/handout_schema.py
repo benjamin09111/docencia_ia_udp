@@ -1,4 +1,6 @@
 """Entregable del estudiante: secciones con estructura (especificaciones, ejemplos, partes con puntaje y pauta)."""
+import re
+
 from .guards import ValidationError, as_dict, as_list, as_number, as_uuid, reject_unknown_keys
 
 HANDOUT_KEYS = {"presentacion", "secciones", "instrucciones", "entrega", "consideraciones"}
@@ -8,6 +10,8 @@ PART_KEYS = {"texto", "puntos"}
 IMAGE_KEYS = {"id", "descripcion", "leyenda", "tamano"}
 IMAGE_SIZES = ("pequena", "mediana", "completa")
 MAX_IMAGES_PER_SECTION, MAX_IMAGES = 3, 8
+# El documento ya imprime el puntaje de cada ítem: se quita un «(8 puntos)» escrito al final del texto.
+WRITTEN_SCORE = re.compile(r"\s*[(\[]\s*\d+(?:[.,]\d+)?\s*(?:puntos?|pts?\.?)\s*[)\]](?=\s*\.?\s*$)", re.IGNORECASE)
 
 
 def _text(value, field, max_length, min_length=1, keep_indent=False):
@@ -44,7 +48,10 @@ def _parts(raw, index, scored: bool) -> list[dict]:
     for number, item in enumerate(as_list(raw, f"partes de la pregunta {index}", 1, 6), start=1):
         part = as_dict(item, f"parte {number}")
         reject_unknown_keys(part, PART_KEYS, f"parte {number}")
-        result.append({"texto": _text(part.get("texto"), f"texto de la parte {number}", 700, 3),
+        written = part.get("texto")
+        if isinstance(written, str):
+            written = WRITTEN_SCORE.sub("", written)
+        result.append({"texto": _text(written, f"texto de la parte {number}", 700, 3),
                        "puntos": as_number(part.get("puntos"), f"puntos de la parte {number}", 0.1, 100)})
     return result
 

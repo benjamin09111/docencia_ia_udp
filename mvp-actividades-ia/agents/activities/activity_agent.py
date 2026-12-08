@@ -71,7 +71,7 @@ Requisitos de calidad:
   (manuscrito o digital), ni declaraciones. "entrega" describe QUÉ debe contener el trabajo; cómo y dónde se entrega lo define el docente.
 - La carga debe ser realista para el tiempo disponible: en una prueba, como máximo una parte cada 8 minutos;
   en un laboratorio, pasos que se puedan completar en "duracionMinutos".
-- Si "modalidad" es Individual, háblale de "tú"; si es Parejas o Grupal, de "ustedes".
+- Si "modalidad" es Individual, háblale de "tú"; si es Parejas o Grupal, de "ustedes" (salvo que "estiloDocente" fije otro trato).
 - "consideraciones" (solo si se piden): normas generales como uso de IA, citación, originalidad y trabajo colaborativo;
   no inventes requisitos de formato ni extensión.
 - Fuera de las pruebas no asignes puntajes ni notas a preguntas o pasos: si la actividad se evalúa, los puntajes los define la rúbrica.
@@ -93,6 +93,10 @@ Requisitos de calidad:
   "seccionesIntocables" son los números de las secciones que deben quedar idénticas y en la misma posición.
   Si una sección trae "figuras", esa imagen se imprimirá sin cambios: mantén en esa sección el caso y los datos que
   la figura muestra y no escribas el campo "figuras" en tu respuesta.
+- Si los datos traen "estiloDocente", son rasgos de cómo escribe este docente sus evaluaciones: adóptalos todos
+  (forma de plantear casos, ítems por pregunta, verbos, exigencias y límites de extensión dentro de cada ítem). Si la
+  guía fija un trato (tú, usted, ustedes), úsalo en todo el entregable en vez del que indica la modalidad. Solo definen
+  el estilo: el contenido, los parámetros, los puntajes totales y las demás reglas mandan si hay conflicto.
 - Si los datos traen "correccionesSolicitadas" y "borradorAnterior", corrige exactamente esos problemas conservando lo
   demás del borrador, y devuelve la actividad completa en el mismo formato.
 - Si los datos traen "correccionesPerspectivaGenero", aplica esas correcciones para eliminar sesgos o barreras
@@ -132,7 +136,7 @@ Formato de respuesta (JSON; los campos marcados "opcional" se omiten cuando no c
 
 
 def design_activity(course: dict, params: dict, review: bool | None = None, base: dict | None = None,
-                    changes: str = "", keep: dict | None = None) -> dict:
+                    changes: str = "", keep: dict | None = None, style: list[str] | None = None) -> dict:
     kind = params["activityType"]
     with_guide = bool(kind.get("guiaDocente"))
     with_considerations = bool(kind.get("consideraciones"))
@@ -157,6 +161,7 @@ def design_activity(course: dict, params: dict, review: bool | None = None, base
         "incluirConsideraciones": with_considerations,
         **({"actividadBase": base, "cambiosPedidos": changes or "Ninguno en particular."} if base else {}),
         **({"seccionesIntocables": sorted(index + 1 for index in keep)} if keep else {}),
+        **({"estiloDocente": style} if style else {}),
     }
     # Un requisito que ya estaba en la actividad base o que pide el docente no es «inventado» por el agente.
     reference = params["description"] if not base else f"{params['description']}\n{changes}\n{json.dumps(base, ensure_ascii=False)}"

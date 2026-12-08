@@ -31,6 +31,9 @@ visible y editable (tipos de pregunta, nivel, redacción, reparto de puntajes) q
 generar. No es entrenar un modelo: es barato, se puede leer, corregir y borrar. Se compara con IA real la salida con y
 sin la guía.
 
+Hecha: pantalla «Mi agente». Con IA real, la guía cambió la forma de las preguntas, el reparto de puntajes, el trato
+(«usted») y las exigencias por ítem.
+
 ## Fase 4 · Logo en los documentos
 
 Elegir el logo de PDF y Word. Por defecto el de la UDP, indicándolo en pantalla.

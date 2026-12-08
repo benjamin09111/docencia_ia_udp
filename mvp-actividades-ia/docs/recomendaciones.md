@@ -31,6 +31,13 @@ Actualizado: 8 de diciembre de 2026. Marcar o borrar cada punto cuando se resuel
 - No importa imágenes ni lee PDF escaneados (haría falta OCR o el agente de visión).
 - El control de RUT es una red de seguridad, no detecta nombres: el docente debe quitar los datos de estudiantes.
 
+## Mi agente
+
+- Leer la guía después de crearla y borrar las reglas que no representen tu forma de evaluar.
+- Con ejemplos de una sola prueba, la guía copia rasgos puntuales: usar dos o tres.
+- Volver a aprender reemplaza la guía, incluidas las correcciones hechas a mano.
+- Se aplica al crear y regenerar, no a «versión nueva con IA» (esa ya parte de una actividad tuya).
+
 ## Costos y modelos
 
 - No subir `ACTIVITY_DAILY_LIMIT` (25) ni `IMAGE_DAILY_LIMIT` (10) sin revisar el saldo en OpenRouter.

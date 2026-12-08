@@ -90,6 +90,13 @@ export type ReuseOptions = {
   limits: { durationMin: number; durationMax: number; changesMax: number };
 };
 
+export type StyleGuide = { reglas: string[]; activa: boolean; fuentes: string[]; actualizada: string };
+export type StyleOptions = {
+  guide: StyleGuide | null;
+  activities: { id: string; title: string; course: string }[];
+  limits: { files: number; activities: number; rules: number; ruleChars: number };
+};
+
 /** Tres partes separadas: guía docente (solo pantalla), entregable del estudiante (PDF) y rúbrica. */
 export type ActivityDocument = {
   actividad: {
@@ -108,6 +115,8 @@ export type ActivityDocument = {
   renovacion?: Renewal;
   /** Solo en actividades importadas desde un archivo. No se exporta. */
   importacion?: { archivo: string; avisos: string[] };
+  /** Generada usando la guía de estilo del docente («Mi agente»). */
+  conEstilo?: boolean;
 };
 
 export type ActivitySummary = { id: string; courseId: string; title: string; createdAt: string; updatedAt: string };

@@ -26,6 +26,7 @@ export function ActivityView({ activity }: { activity: StoredActivity }) {
       <p className="type-hint" role="note">Contenido generado o apoyado por IA: la persona responsable debe revisarlo,
         corregirlo y aprobarlo antes de usarlo en clase, sobre todo el código, los ejemplos y la pauta de corrección.
         Puedes corregirlo con «Editar contenido».</p>
+      {activity.document.conEstilo && <p className="section-note">Escrita siguiendo tu guía de estilo de «Mi agente».</p>}
       {activity.document.renovacion && <RenewalReport renewal={activity.document.renovacion} />}
       {activity.document.importacion && <section className="feedback-card activity-card">
         <h2>Importada desde «{activity.document.importacion.archivo}»</h2>
