@@ -26,6 +26,8 @@
 .courses-workspace .nav-item.active::before { position: absolute; inset: .25rem auto .25rem 0; width: .18rem; background: var(--udp-red); border-radius: 0 .2rem .2rem 0; content: ""; }
 .nav-icon { flex: 0 0 1.25rem; color: var(--gray-medium); text-align: center; }
 .courses-workspace .nav-item.active .nav-icon { color: var(--udp-red); }
+.courses-workspace .nav-item-locked { color: #6b7780; cursor: not-allowed; }
+.nav-lock { width: 1rem; height: 1rem; margin-left: auto; color: #6b7780; }
 .courses-workspace .content { width: min(100%, 75rem); max-width: 75rem; margin: 0 auto; padding: var(--space-8); }
 .courses-page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); margin-bottom: var(--space-6); }
 .courses-page-title h1 { margin: 0; color: var(--graphite); font-size: 1.625rem; font-weight: 600; line-height: 1.2; letter-spacing: -.025em; }
@@ -39,6 +41,28 @@
 .courses-workspace .button.primary svg { width: 1rem; height: 1rem; }
 .template-link { text-decoration: none; }
 .template-link svg { width: 1rem; height: 1rem; }
+.example-course-dialog { width: min(42rem, calc(100% - 2rem)); max-height: min(80vh, 50rem); padding: 0; color: #2d3b45; background: #fff; border: 1px solid #c7cdd1; border-radius: .4rem; }
+.example-course-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+.example-course-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.5rem; border-bottom: 1px solid #c7cdd1; }
+.example-course-header h2 { margin: 0; font-size: 1.25rem; }
+.example-course-header p { margin: .25rem 0 0; color: #6b7780; font-size: .875rem; }
+.example-course-close { padding: .25rem; color: #2d3b45; background: transparent; border: 0; cursor: pointer; }
+.example-course-close svg { width: 1.25rem; height: 1.25rem; }
+.example-course-content { padding: .5rem 1.5rem 1rem; font-size: .9rem; line-height: 1.55; }
+.example-course-content h3 { margin: 1.25rem 0 .4rem; font-size: 1rem; }
+.example-course-content p { margin: .5rem 0; }
+.example-course-content ul,.example-course-content ol { padding-left: 1.4rem; }
+.example-course-content li { margin: .35rem 0; }
+.example-course-footer { display: flex; justify-content: flex-end; padding: 1rem 1.5rem; border-top: 1px solid #c7cdd1; }
+.feedback-trigger { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .75rem; color: #fff; background: #424242; border: 1px solid #424242; border-radius: .4rem; font-size: .8rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.feedback-trigger:hover { background: #2d3b45; }
+.feedback-trigger svg { width: 1rem; height: 1rem; }
+.feedback-dialog { width: min(32rem, calc(100% - 2rem)); }
+.feedback-dialog label { display: block; margin: .75rem 0 .4rem; font-weight: 600; }
+.feedback-dialog textarea { width: 100%; padding: .65rem; border: 1px solid #c7cdd1; border-radius: .25rem; font: inherit; resize: vertical; }
+.feedback-dialog .feedback-notice { color: #6b7780; font-size: .8rem; }
+.feedback-footer { gap: .5rem; }
+.courses-workspace .feedback-footer .button:disabled { color: #6b7780; background: #e5e7eb; cursor: not-allowed; }
 .course-upload-actions { position: relative; display: flex; align-items: center; }
 .hidden-file-input { position: absolute; width: .0625rem; height: .0625rem; overflow: hidden; opacity: 0; }
 .course-upload-actions .form-error,.course-upload-actions .course-loading { position: absolute; top: calc(100% + var(--space-1)); right: 0; width: max-content; max-width: 20rem; margin: 0; font-size: .75rem; }
@@ -86,11 +110,14 @@
   .courses-workspace .sidebar { padding: var(--space-3) var(--space-1); }
   .courses-workspace .nav-item { justify-content: center; overflow: hidden; padding: var(--space-2) 0; font-size: 0; }
   .courses-workspace .nav-icon { flex-basis: 1.25rem; }
+  .courses-workspace .nav-lock { width: .7rem; height: .7rem; margin-left: -.5rem; }
   .courses-workspace .content { padding: var(--space-4) var(--space-3); }
   .courses-page-header { flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-4); }
   .courses-page-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
   .courses-page-title h1 { font-size: 1.5rem; }
   .courses-workspace .user-area { gap: var(--space-1); font-size: .75rem; }
+  .feedback-trigger { padding: .5rem; }
+  .feedback-trigger span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .courses-workspace .brand { font-size: 1.2rem; }
   .courses-workspace .brand-mark { width: 2rem; height: 2rem; }
   .topbar-divider { margin: 0; }
