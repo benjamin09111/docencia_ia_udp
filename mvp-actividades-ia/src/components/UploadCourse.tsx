@@ -1,6 +1,8 @@
 "use client";
 
 import { ChangeEvent, useRef, useState } from "react";
+import { Button } from "./Button";
+import { Plus } from "lucide-react";
 
 export function UploadCourse() {
   const [message, setMessage] = useState("");
@@ -24,11 +26,10 @@ export function UploadCourse() {
     window.location.reload();
   }
 
-  return <section className="upload-panel">
-    <div><h2>Crear curso desde un PDF o DOCX</h2><p>Sube el programa o syllabus. El agente identificará la información base sin usar IA.</p></div>
+  return <div className="course-upload-actions">
     <input ref={fileInput} className="hidden-file-input" type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx" onChange={selectFile} />
-    <button className="button primary create-course-button" onClick={() => fileInput.current?.click()} disabled={isLoading}>{isLoading ? "Creando curso…" : "Crear curso"}</button>
+    <Button className="create-course-button" onClick={() => fileInput.current?.click()} disabled={isLoading}><Plus aria-hidden="true" />{isLoading ? "Creando curso…" : "Crear curso"}</Button>
     {message && <p className="form-error" role="status">{message}</p>}
     {isLoading && <div className="course-loading" role="status"><div className="loading-track"><span /></div><span>Extrayendo y guardando la información del curso…</span></div>}
-  </section>;
+  </div>;
 }
