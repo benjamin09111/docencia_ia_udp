@@ -84,6 +84,9 @@ def rubric_params(params: dict, document: dict):
     }
     if "discountsEnabled" in rubric:
         result["discountsEnabled"] = bool(rubric["discountsEnabled"])
+    for key in ("questionWeights", "extraCriteria"):
+        if key in rubric:
+            result[key] = rubric[key]
     return result
 
 

@@ -141,9 +141,10 @@ def key_docx(doc, activity: dict, handout: dict, course: dict, scale: str):
     paragraph(doc, course_label(course) + " · Documento exclusivo del docente", size=10, align="center")
     for number, section in enumerate(handout["secciones"], start=1):
         total = sum(part["puntos"] for part in section.get("partes", []))
-        paragraph(doc, f"Pregunta {number}: {section['titulo']} ({points_label(total, scale)})", bold=True, size=12)
+        scored = f" ({points_label(total, scale)})" if section.get("partes") else ""
+        paragraph(doc, f"Pregunta {number}: {section['titulo']}{scored}", bold=True, size=12)
         numbered(doc, [f"{part['texto']} [{points_label(part['puntos'], scale)}]" for part in section.get("partes", [])])
-        paragraph(doc, "Solución modelo:", bold=True)
+        paragraph(doc, "Solución modelo:" if section.get("partes") else "Respuesta esperada:", bold=True)
         rich(doc, re.sub(r"^\s*soluci[oó]n modelo\s*:?\s*", "", section.get("pauta", ""), flags=re.IGNORECASE), RED)
 
 

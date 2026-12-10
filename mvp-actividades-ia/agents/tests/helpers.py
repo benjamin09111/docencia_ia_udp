@@ -58,11 +58,13 @@ def temp_database(description="Curso sandbox de pruebas.") -> str:
 
 FUTURE_DUE_DATE = (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%dT23:59")
 DURATION_TYPES = {"prueba_solemne", "laboratorio_practico", "recreativa"}
+QUESTION_TYPES = {"prueba_solemne", "tarea", "laboratorio_practico"}
 
 
 def valid_request(**overrides) -> dict:
     """Solicitud válida. Según el tipo pide duración (Prueba, Laboratorio, Recreativa) o fecha límite (Tarea, Investigación)."""
-    timed = str(overrides.get("activityTypeId", "tarea")) in DURATION_TYPES
+    kind = str(overrides.get("activityTypeId", "tarea"))
+    timed = kind in DURATION_TYPES
     request = {
         "courseId": COURSE_ID,
         "contentIndex": 1,
@@ -72,6 +74,7 @@ def valid_request(**overrides) -> dict:
         "durationMinutes": 45 if timed else None,
         "dueDate": None if timed else FUTURE_DUE_DATE,
         "rubric": {"scale": "nota", "totalPoints": 30, "passPercent": 60, "criteriaCount": 3, "levelCount": 3, "guidance": "", "discounts": []},
+        **({"examQuestionCount": 3} if kind in QUESTION_TYPES else {}),
     }
     request.update(overrides)
     return request
@@ -81,17 +84,22 @@ GUIDE_MARKER = "Preparar tarjetas impresas antes de la clase"
 CONSIDERATION_MARKER = "No se permite el uso de IA generativa"
 
 
-def activity_json(minutes=(10, 25, 10), guide=False, considerations=None) -> str:
+def activity_json(minutes=(10, 25, 10), guide=False, considerations=None, key=None) -> str:
     """Respuesta simulada del Agente de Actividades. guide=True incluye la guía docente (Recreativa);
     las consideraciones van por defecto solo cuando no hay guía (Tarea)."""
     considerations = (not guide) if considerations is None else considerations
+    key = (not guide and considerations) if key is None else key  # Tarea y Laboratorio llevan pauta; Recreativa e Investigación no
     return json.dumps({
         "titulo": "Juego de roles: el equipo Scrum de una startup",
         "objetivo": "Distinguir las responsabilidades de cada rol de Scrum en una situación realista.",
         "entregable": {
             "presentacion": "En esta actividad asumirán un rol de Scrum para resolver un conflicto real de priorización.",
-            "secciones": [{"titulo": "Caso", "contenido": "Una startup debe lanzar su app en dos semanas y el backlog creció."},
-                          {"titulo": "Roles", "contenido": "Product Owner, Scrum Master, Desarrollador, Cliente."}],
+            "secciones": [{"titulo": "Caso", "contenido": "Una startup debe lanzar su app en dos semanas y el backlog creció.",
+                           **({"pauta": "Priorizar por valor de negocio y riesgo."} if key else {})},
+                          {"titulo": "Roles", "contenido": "Product Owner, Scrum Master, Desarrollador, Cliente.",
+                           **({"pauta": "Cada rol cumple una responsabilidad distinta."} if key else {})},
+                          {"titulo": "Cierre", "contenido": "Acuerden y justifiquen la priorización final del backlog.",
+                           **({"pauta": "La priorización final debe justificarse con el valor entregado."} if key else {})}],
             "instrucciones": ["Lean el caso.", "Discutan desde su rol.", "Acuerden la priorización del backlog."],
             "entrega": "Un acta breve con las decisiones de priorización del equipo.",
             "consideraciones": [CONSIDERATION_MARKER, "Citar las fuentes en formato APA."] if considerations else [],

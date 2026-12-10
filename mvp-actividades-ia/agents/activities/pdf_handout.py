@@ -126,8 +126,9 @@ def answer_key(pdf: UdpPdf, activity: dict, handout: dict, course: dict, scale: 
     pdf.text_block(course_label(course) + " · Documento exclusivo del docente", size=10, align="C", color=MUTED, line=5)
     for number, section in enumerate(handout["secciones"], start=1):
         total = sum(part["puntos"] for part in section.get("partes", []))
-        pdf.heading(f"Pregunta {number}: {section['titulo']} ({points_label(total, scale)})", size=11.5, space=5)
+        scored = f" ({points_label(total, scale)})" if section.get("partes") else ""
+        pdf.heading(f"Pregunta {number}: {section['titulo']}{scored}", size=11.5, space=5)
         pdf.list_items([f"{part['texto']} [{points_label(part['puntos'], scale)}]" for part in section.get("partes", [])],
                        numbered=True, size=10, indent=2)
-        pdf.heading("Solución modelo:", size=10.5, style="B", space=1)
+        pdf.heading("Solución modelo:" if section.get("partes") else "Respuesta esperada:", size=10.5, style="B", space=1)
         pdf.rich(re.sub(r"^\s*soluci[oó]n modelo\s*:?\s*", "", section.get("pauta", ""), flags=re.IGNORECASE), size=10, color=RED)

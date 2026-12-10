@@ -38,8 +38,8 @@ def activity(**changes):
         target = data
         *route, last = path.split(".")
         for step in route:
-            target = target[step]
-        target[last] = value
+            target = target[int(step) if step.isdigit() else step]
+        target[int(last) if last.isdigit() else last] = value
     return json.dumps(data, ensure_ascii=False)
 
 
@@ -119,14 +119,11 @@ class OutputRulesTest(unittest.TestCase):
         self.assertEqual(len(fake.calls), 1)
 
     def test_exam_workload_must_fit_the_time(self):
-        exam = params(activityTypeId="prueba_solemne")
+        with self.assertRaises(ValidationError) as caught:  # el docente lo ve antes de gastar IA
+            params(activityTypeId="prueba_solemne", examQuestionCount=10)
+        self.assertIn("máximo 5 preguntas", str(caught.exception))
         many = [{"titulo": "Tema", "contenido": "Una startup enfrenta una situación con su backlog.", "pauta": "Respuesta modelo completa.",
                  "partes": [{"texto": f"Explique el concepto {n} con un ejemplo.", "puntos": 3}]} for n in range(1, 11)]
-        bad = json.loads(exam_json((3,) * 10))
-        bad["entregable"]["secciones"] = many
-        fake = FakeLlm(json.dumps(bad), exam_json())
-        run(fake, exam, review=False)
-        self.assertIn("máximo realista", fake.calls[1]["messages"][-1]["content"])
         handout = {"presentacion": "x", "secciones": many, "instrucciones": ["a"], "entrega": "b"}
         with self.assertRaises(ValidationError):
             check_workload(handout, 45, {"minutosPorPregunta": 8})
@@ -134,13 +131,38 @@ class OutputRulesTest(unittest.TestCase):
         check_workload(handout, 45, {})  # tipos sin el parámetro no se controlan
         check_invented_length(handout, "")
 
-    def test_exam_points_must_add_up_to_the_rubric_total(self):
-        fake = FakeLlm(exam_json((10, 10, 5)), exam_json((10, 10, 10)))
+    def test_exam_points_per_question_are_fixed_by_the_code(self):
+        """Cada pregunta vale lo que dicen los pesos de la rúbrica; si el modelo suma mal, el código lo ajusta sin gastar otra llamada."""
+        fake = FakeLlm(exam_json((10, 10, 5)))
+        output = run(fake, params(activityTypeId="prueba_solemne"), review=False)
+        self.assertEqual(len(fake.calls), 1)
+        self.assertEqual([section["partes"][0]["puntos"] for section in output["entregable"]["secciones"]], [10, 10, 10])
+
+    def test_exam_points_follow_the_teacher_weights(self):
+        rubric = valid_request()["rubric"] | {"questionWeights": [50, 30, 10], "extraCriteria": [{"nombre": "Redacción", "peso": 10}]}
+        request_params = params(activityTypeId="prueba_solemne", rubric=rubric)
+        fake = FakeLlm(exam_json((9, 9, 9)))
+        output = run(fake, request_params, review=False)
+        self.assertEqual([section["partes"][0]["puntos"] for section in output["entregable"]["secciones"]], [15, 9, 3])
+
+    def test_the_question_count_is_exact_in_every_mode(self):
+        fake = FakeLlm(activity_json(), activity_json())
+        self.assertEqual(len(run(fake, params(examQuestionCount=3))["entregable"]["secciones"]), 3)
+        fake = FakeLlm(exam_json((10, 10)), exam_json((10, 10, 10)))
         run(fake, params(activityTypeId="prueba_solemne"), review=False)
-        self.assertIn("deben sumar exactamente 30", fake.calls[1]["messages"][-1]["content"])
+        self.assertIn("3 preguntas", fake.calls[1]["messages"][-1]["content"])
+
+    def test_tarea_and_lab_must_bring_an_answer_key(self):
+        keyless = json.loads(activity_json())
+        for section in keyless["entregable"]["secciones"]:
+            del section["pauta"]
+        fake = FakeLlm(json.dumps(keyless), activity_json())
+        run(fake)
+        self.assertEqual(len(fake.calls), 2)
+        self.assertIn("pauta", fake.calls[1]["messages"][-1]["content"])
 
     def test_invalid_python_in_the_statement_is_corrected(self):
-        broken = activity(**{"entregable.secciones": [{"titulo": "Código", "contenido": "```python\ndef suma(a, b)\n    return a + b\n```"}]})
+        broken = activity(**{"entregable.secciones.0.contenido": "```python\ndef suma(a, b)\n    return a + b\n```"})
         fake = FakeLlm(broken, activity_json())
         run(fake)
         self.assertIn("error de sintaxis", fake.calls[1]["messages"][-1]["content"])
@@ -154,8 +176,7 @@ class CodeIndentationTest(unittest.TestCase):
         self.assertEqual(clean_text("a\n    b", "x", 50), "a\n b")  # el texto normal sigue colapsando espacios
 
     def test_code_keeps_indentation_in_the_document_and_in_the_pdf(self):
-        section = {"titulo": "Archivo 1", "contenido": f"Lean este código.\n{self.CODE}"}
-        output = run(FakeLlm(activity(**{"entregable.secciones": [section]})))
+        output = run(FakeLlm(activity(**{"entregable.secciones.0.contenido": f"Lean este código.\n{self.CODE}"})))
         self.assertIn("        suma += item", output["entregable"]["secciones"][0]["contenido"])
         document = {"actividad": {"titulo": "Laboratorio", "objetivo": "Objetivo del laboratorio.", "contenido": "CI",
                                   "tipo": {"id": "laboratorio_practico", "nombre": "Laboratorio práctico"}, "personasPorGrupo": None,

@@ -15,7 +15,8 @@
     "requiereRubrica": true,
     "formato": "prueba",
     "puntajePorPregunta": true,
-    "pauta": true
+    "pauta": true,
+    "preguntas": true
   },
   {
     "id": "investigacion",
@@ -46,7 +47,9 @@
       "Indicar el formato de entrega."
     ],
     "requiereRubrica": true,
-    "formato": "tarea"
+    "formato": "tarea",
+    "preguntas": true,
+    "pauta": true
   },
   {
     "id": "laboratorio_practico",
@@ -62,7 +65,9 @@
       "Responder preguntas de análisis sobre lo obtenido."
     ],
     "requiereRubrica": true,
-    "formato": "tarea"
+    "formato": "tarea",
+    "preguntas": true,
+    "pauta": true
   },
   {
     "id": "recreativa",

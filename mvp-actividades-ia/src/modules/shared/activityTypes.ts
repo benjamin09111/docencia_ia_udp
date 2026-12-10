@@ -5,7 +5,12 @@ export type ActivityTypeOption = {
   id: string; titulo: string; descripcion: string; requiereRubrica: boolean; dinamicas: DynamicOption[];
   /** Prueba, Laboratorio y Recreativa piden duración; Tarea e Investigación, fecha límite de entrega. */
   pideDuracion: boolean; pideFechaEntrega: boolean;
+  /** Prueba, Tarea y Laboratorio: se indica cuántas preguntas tendrá y la rúbrica lleva una fila por cada una. */
+  pideCantidadPreguntas: boolean; minutosPorPregunta: number | null;
 };
+
+/** Tipos cuyas preguntas llevan pauta (respuesta esperada) exclusiva del docente. */
+export const ANSWER_KEY_TYPES = ["prueba_solemne", "tarea", "laboratorio_practico"];
 
 export type WizardLimits = {
   descriptionMin: number; descriptionMax: number; durationMin: number; durationMax: number;
@@ -13,6 +18,7 @@ export type WizardLimits = {
   decimasMin: number; decimasMax: number; discountsMax: number;
   criteriaMin: number; criteriaMax: number; levelsMin: number; levelsMax: number; levelNameMax: number; rubricGuidanceMax: number;
   peopleMin: number; peopleMax: number;
+  examQuestionCountMin: number; examQuestionCountMax: number; examQuestionPromptMax: number; defaultLevels: number;
 };
 
 export type WizardOptions = {
@@ -53,7 +59,10 @@ export type RubricScale = "nota" | "decimas";
 export type RubricParams = {
   scale: RubricScale; totalPoints: number; passPercent: number | null; criteriaCount: number | null; levelCount: number | null;
   guidance: string; discounts: Discount[]; discountsEnabled?: boolean;
+  /** Prueba, Tarea y Laboratorio: peso en % de cada pregunta (una fila por pregunta) y filas extra; todo suma 100. */
+  questionWeights?: number[]; extraCriteria?: ExtraCriterion[];
 };
+export type ExtraCriterion = { nombre: string; peso: number };
 
 export type ActivityStep = { paso: number; titulo: string; descripcion: string; minutos: number };
 export type RubricLevel = { id: string; nombre: string; porcentaje: number };

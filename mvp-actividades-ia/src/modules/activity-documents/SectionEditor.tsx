@@ -8,13 +8,13 @@ const toLines = (value: string[] | undefined) => (value ?? []).join("\n");
 export const fromLines = (value: string) => value.split("\n").map((line) => line.trim()).filter(Boolean);
 
 type Props = {
-  section: HandoutSection; index: number; exam: boolean; activityId: string; onChange: (section: HandoutSection) => void;
+  section: HandoutSection; index: number; exam: boolean; answerKey: boolean; activityId: string; onChange: (section: HandoutSection) => void;
   onImages: (update: (images: SectionImage[]) => SectionImage[]) => void;
   onQuestion: (question: ProposedQuestion, imageId: string) => void;
 };
 
 /** Edición manual de un problema o pregunta: el texto se puede corregir sin volver a llamar a los agentes. */
-export function SectionEditor({ section, index, exam, activityId, onChange, onImages, onQuestion }: Props) {
+export function SectionEditor({ section, index, exam, answerKey, activityId, onChange, onImages, onQuestion }: Props) {
   const set = (patch: Partial<HandoutSection>) => {
     const next = { ...section, ...patch };
     for (const key of ["especificaciones", "ejemplos", "partes"] as const) if (!next[key]?.length) delete next[key];
@@ -44,7 +44,7 @@ export function SectionEditor({ section, index, exam, activityId, onChange, onIm
       {(section.partes?.length ?? 0) > 1 && <button type="button" className="icon-button" aria-label={`Quitar la parte ${at + 1}`} title="Quitar; sus puntos pasan a la parte vecina"
         onClick={() => set({ partes: section.partes?.filter((_, position) => position !== at).map((item, position) => position === Math.max(at - 1, 0) ? { ...item, puntos: Math.round((item.puntos + part.puntos) * 100) / 100 } : item) })}>✕</button>}
     </div>)}
-    {exam && <label className="field">Pauta de corrección (solo docente)
+    {answerKey && <label className="field">{exam ? "Pauta de corrección (solo docente)" : "Respuesta esperada (solo docente)"}
       <textarea rows={6} value={section.pauta ?? ""} maxLength={4000} onChange={(event) => set({ pauta: event.target.value })} />
     </label>}
   </fieldset>;

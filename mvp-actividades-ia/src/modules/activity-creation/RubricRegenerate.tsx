@@ -3,29 +3,32 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
-import type { Discount, StoredActivity, WizardLimits } from "../shared/activityTypes";
+import type { ActivityTypeOption, Discount, StoredActivity, WizardLimits } from "../shared/activityTypes";
 import { RubricStep } from "./RubricStep";
-import { emptyDraft, stepError, toRubricParams, type WizardDraft } from "./wizardState";
+import { draftFromActivity, stepError, toRubricParams, type WizardDraft } from "./wizardState";
 
 /** Edición = reutilizar el último paso del wizard: se ajustan los parámetros y el agente regenera la rúbrica. */
-type Props = { activity: StoredActivity & { rubricParams: NonNullable<StoredActivity["rubricParams"]> }; limits: WizardLimits; suggested: Discount[] };
+type Props = {
+  activity: StoredActivity & { rubricParams: NonNullable<StoredActivity["rubricParams"]> }; limits: WizardLimits; suggested: Discount[];
+  type?: ActivityTypeOption;
+};
 
-export function RubricRegenerate({ activity, limits, suggested }: Props) {
+export function RubricRegenerate({ activity, limits, suggested, type }: Props) {
   const router = useRouter();
-  const params = activity.rubricParams;
-  const [draft, setDraft] = useState<WizardDraft>({
-    ...emptyDraft,
-    scale: params.scale, totalPoints: String(params.totalPoints), passPercent: params.passPercent === null ? "" : String(params.passPercent),
-    criteriaCount: params.criteriaCount === null ? "" : String(params.criteriaCount), levelCount: params.levelCount === null ? "" : String(params.levelCount),
-    guidance: params.guidance, discounts: params.discounts, discountsEnabled: params.discountsEnabled ?? Boolean(params.discounts.length),
-  });
+  const weighted = Boolean(type?.pideCantidadPreguntas);
+  // En una prueba los puntos ya están impresos: sus pesos quedan fijos y solo se regeneran los descriptores.
+  const locked = type?.id === "prueba_solemne";
+  const [draft, setDraft] = useState<WizardDraft>(() => draftFromActivity(activity));
+  const [initial] = useState(() => JSON.stringify(toRubricParams(draft, weighted)));
+  const changed = JSON.stringify(toRubricParams(draft, weighted)) !== initial;
+  const labels = activity.document.entregable?.secciones.map((section, at) => `Pregunta ${at + 1}: ${section.titulo}`);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const update = useCallback((patch: Partial<WizardDraft>) => setDraft((current) => ({ ...current, ...patch })), []);
   const viewUrl = `/courses/${activity.courseId}/activities/${activity.id}`;
 
   async function regenerate() {
-    const message = stepError("rubric", draft);
+    const message = stepError("rubric", draft, type, limits);
     setError(message);
     if (message) return;
     setBusy(true);
@@ -33,7 +36,7 @@ export function RubricRegenerate({ activity, limits, suggested }: Props) {
       const response = await fetch(`/api/activities/${activity.id}/rubric`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rubric: toRubricParams(draft) }),
+        body: JSON.stringify({ rubric: toRubricParams(draft, weighted) }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "No se pudo regenerar la rúbrica.");
@@ -46,11 +49,11 @@ export function RubricRegenerate({ activity, limits, suggested }: Props) {
   }
 
   return <div className="activity-card">
-    <RubricStep draft={draft} update={update} limits={limits} />
+    <RubricStep draft={draft} update={update} limits={limits} type={type} labels={labels} locked={locked} />
     {error && <p className="notice error" role="alert">{error}</p>}
     <div className="wizard-actions">
       <Link className="button secondary" href={viewUrl}>Cancelar</Link>
-      <button className="button primary" onClick={regenerate} disabled={busy}>{busy ? "Regenerando…" : "Regenerar rúbrica"}</button>
+      <button className="button primary" onClick={regenerate} disabled={busy || !changed} title={changed ? undefined : "Cambia algún parámetro para regenerar la rúbrica"}>{busy ? "Regenerando…" : "Regenerar rúbrica"}</button>
     </div>
     {busy && <div className="generation-status" role="status">
       <div className="loading-track"><span /></div>

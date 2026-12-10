@@ -1,4 +1,5 @@
 """Agente de Rúbricas: construye la rúbrica analítica de una actividad ya diseñada por el Agente de Actividades."""
+from . import weights
 from .agent_base import run_agent
 from .guards import neutralize
 from .pdf_base import INSTITUTION
@@ -19,7 +20,12 @@ Reglas obligatorias (las fija el docente, no las cambias):
   más adecuada para la actividad. Cada criterio debe ser evaluable de forma independiente y alineado al objetivo
   y a lo que el estudiante debe entregar según el entregable. Entre todos cubren TODAS las partes del entregable
   (cada problema, pregunta, documento o producto que se pide); ninguno evalúa algo que la actividad no pidió.
-- Los "puntaje" de los criterios suman EXACTAMENTE "puntajeTotal". Ningún criterio vale más de la mitad del total.
+- Si los datos traen "filas", crea EXACTAMENTE un criterio por fila y en ese mismo orden (ignora "cantidadCriterios"). Una fila
+  de tipo "pregunta" es el criterio que evalúa ESA pregunta completa, con todos sus ítems: nómbralo "Pregunta N: tema" y
+  construye sus descriptores a partir del enunciado y de "respuestasEsperadas". Una fila de tipo "extra" se llama
+  exactamente como su "nombre". El "puntaje" de cada criterio es el de su fila y lo fija el sistema. No uses "grupo".
+- Si "cantidadNiveles" es 3, los niveles son "Alto" (100), "Medio" (50) y "Bajo" (0), en ese orden.
+- Los "puntaje" de los criterios suman EXACTAMENTE "puntajeTotal". Sin "filas", ningún criterio vale más de la mitad del total.
   Con "escala": "nota" usa enteros siempre que sea posible. Con "escala": "decimas" el total es el máximo de décimas que
   se suma a la nota: usa múltiplos de 0,05 (por ejemplo 0,5 o 0,25).
 - Si el entregable trae "puntajesPorParte" (pruebas), reparte los puntajes de los criterios en proporción a esos puntos y
@@ -71,6 +77,13 @@ def design_rubric(course: dict, params: dict, activity: dict, handout: dict,
     """Devuelve (niveles, criterios) validados. Evalúa lo que el estudiante entrega según su entregable."""
     rubric = params["rubric"]
     parts = _parts_summary(handout)
+    points = weights.row_points(rubric)
+    sections = handout["secciones"]
+    rows = [{"numero": number, "tipo": "pregunta", "pregunta": neutralize(sections[number - 1]["titulo"]) if number <= len(sections) else f"Pregunta {number}",
+             "puntaje": value} for number, value in enumerate(points["questions"], start=1)] if points else []
+    rows += [{"numero": len(rows) + at, "tipo": "extra", "nombre": neutralize(item["nombre"]), "puntaje": value}
+             for at, (item, value) in enumerate(zip(rubric.get("extraCriteria") or [], points["extras"]), start=1)] if points else []
+    answers = [neutralize(f"Pregunta {number}: {section['pauta'][:900]}") for number, section in enumerate(sections, start=1) if section.get("pauta")]
     data = {
         "curso": {"nombre": course["nombre"]},
         "contenido": params["content"],
@@ -85,9 +98,11 @@ def design_rubric(course: dict, params: dict, activity: dict, handout: dict,
             "entrega": neutralize(handout["entrega"]),
             "modalidad": params["modality"],
             **({"puntajesPorParte": parts} if parts else {}),
+            **({"respuestasEsperadas": answers} if answers else {}),
         },
         "escala": rubric.get("scale", "nota"),
-        "cantidadCriterios": rubric["criteriaCount"] or "a criterio del agente",
+        "cantidadCriterios": len(rows) or rubric["criteriaCount"] or "a criterio del agente",
+        **({"filas": rows} if rows else {}),
         "puntajeTotal": rubric["totalPoints"],
         "cantidadNiveles": rubric["levelCount"] or "a criterio del agente",
         "indicacionesDocente": rubric["guidance"] or "Sin indicaciones adicionales.",

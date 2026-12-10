@@ -73,7 +73,7 @@ def _images(raw, index) -> list[dict]:
     return result
 
 
-def validate_section(raw, index: int, kind: dict, allow_images: bool = False) -> dict:
+def validate_section(raw, index: int, kind: dict, allow_images: bool = False, require_key: bool = False) -> dict:
     section = as_dict(raw, f"sección {index}")
     # Solo el docente adjunta imágenes (edición manual): un agente que las devuelva es rechazado.
     reject_unknown_keys(section, SECTION_KEYS | ({"imagenes"} if allow_images else set()), f"sección {index}")
@@ -84,7 +84,9 @@ def validate_section(raw, index: int, kind: dict, allow_images: bool = False) ->
              for item in as_list(section.get("especificaciones") or [], f"especificaciones de la sección {index}", 0, 8)]
     examples, parts = _examples(section.get("ejemplos"), index), _parts(section.get("partes"), index, scored)
     key = section.get("pauta")
-    if with_key:
+    if with_key and key in (None, "") and not (scored or require_key):
+        key = None  # Tarea y Laboratorio antiguos, o importados, pueden no traer pauta; al generar sí es obligatoria.
+    elif with_key:
         key = _text(key, f"pauta de la sección {index}", 4000, 5, keep_indent=True)
     elif key not in (None, ""):
         raise ValidationError("este tipo de actividad no lleva pauta de corrección: no incluyas «pauta»")
@@ -97,15 +99,28 @@ def validate_section(raw, index: int, kind: dict, allow_images: bool = False) ->
     return result
 
 
-def validate_handout(raw, kind: dict, total_points=None, allow_images: bool = False) -> dict:
-    """Entregable para el estudiante: el documento que lee y desarrolla (va al PDF)."""
+def check_plan(sections: list[dict], plan: dict) -> None:
+    """Plan de creación: cantidad exacta de preguntas y, en pruebas, los puntos que suma cada una."""
+    if plan.get("count") is not None and len(sections) != plan["count"]:
+        raise ValidationError(f"se pidieron exactamente {plan['count']} preguntas y el agente generó {len(sections)}")
+    for number, (section, target) in enumerate(zip(sections, plan.get("points") or []), start=1):
+        scored = round(sum(part["puntos"] for part in section.get("partes", [])), 2)
+        if abs(scored - target) > 0.01:
+            raise ValidationError(f"las partes de la pregunta {number} suman {scored:g} y deben sumar exactamente {target:g}")
+
+
+def validate_handout(raw, kind: dict, total_points=None, allow_images: bool = False, plan: dict | None = None) -> dict:
+    """Entregable para el estudiante: el documento que lee y desarrolla (va al PDF).
+    Con `plan` (generación) la cantidad de preguntas, sus puntos y la pauta son obligatorios."""
     handout = as_dict(raw, "entregable")
     reject_unknown_keys(handout, HANDOUT_KEYS, "entregable")
-    sections = [validate_section(item, index, kind, allow_images) for index, item in enumerate(
+    sections = [validate_section(item, index, kind, allow_images, bool(plan and plan.get("key"))) for index, item in enumerate(
         as_list(handout.get("secciones", []), "secciones", 0, 10), start=1)]
     if sum(len(section.get("imagenes", [])) for section in sections) > MAX_IMAGES:
         raise ValidationError(f"Una actividad admite como máximo {MAX_IMAGES} imágenes.")
-    if kind.get("puntajePorPregunta") and sections:
+    if plan:
+        check_plan(sections, plan)
+    if kind.get("puntajePorPregunta") and sections and not (plan and plan.get("points")):
         scored = round(sum(part["puntos"] for section in sections for part in section.get("partes", [])), 2)
         if total_points is not None and abs(scored - total_points) > 0.01:
             raise ValidationError(f"los puntos de todas las partes suman {scored:g} y deben sumar exactamente {total_points:g}")

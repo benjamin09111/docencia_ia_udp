@@ -2,6 +2,7 @@
 
 import type { ActivityTypeOption, WizardOptions } from "../shared/activityTypes";
 import type { StepProps } from "./wizardState";
+import { QuestionsFields } from "./QuestionsFields";
 import { WizardLabel } from "./WizardLabel";
 
 type OptionsProps = StepProps & { options: WizardOptions };
@@ -44,15 +45,6 @@ export function DynamicStep({ draft, update, options }: OptionsProps) {
 /** Paso de contenido, indicaciones para el agente, modalidad y duración o fecha límite. */
 export function ContentStep({ draft, update, options, type }: OptionsProps & { type?: ActivityTypeOption }) {
   const { limits, course, modalities } = options;
-  const isExam = type?.id === "prueba_solemne";
-  const questionCount = Number(draft.examQuestionCount);
-  const prompts = Array.from({ length: Number.isFinite(questionCount) ? questionCount : 0 },
-    (_, index) => draft.examQuestionPrompts[index] ?? "");
-  const setQuestionCount = (value: string) => {
-    const count = Number(value);
-    update({ examQuestionCount: value, examQuestionPrompts: Number.isFinite(count) ? Array.from({ length: count },
-      (_, index) => draft.examQuestionPrompts[index] ?? "") : [] });
-  };
   return <>
     <p className="type-hint"><strong>Tipo de actividad:</strong> {type?.titulo ?? "No seleccionado"}
       {draft.dynamicId && type?.dinamicas.find((item) => item.id === draft.dynamicId)?.titulo
@@ -91,27 +83,6 @@ export function ContentStep({ draft, update, options, type }: OptionsProps & { t
           Puedes desactivarla excepcionalmente.</small>
       </span>
     </label>
-    {isExam && <fieldset className="detail-creation">
-      <legend className="field"><WizardLabel required>Creación de la prueba</WizardLabel></legend>
-      <label className="choice-row"><input type="radio" name="examCreationMode" checked={draft.examCreationMode === "general"}
-        onChange={() => update({ examCreationMode: "general", examQuestionCount: "", examQuestionPrompts: [] })} />
-        <span><strong>Creación general</strong><small>El agente decide la cantidad, tipos y progresión de las preguntas.</small></span>
-      </label>
-      <label className="choice-row"><input type="radio" name="examCreationMode" checked={draft.examCreationMode === "detallada"}
-        onChange={() => update({ examCreationMode: "detallada", examQuestionCount: draft.examQuestionCount || "1", examQuestionPrompts: draft.examQuestionPrompts.length ? draft.examQuestionPrompts : [""] })} />
-        <span><strong>Creación detallada</strong><small>Define una indicación específica para cada pregunta. Por ahora se trabaja solo con texto.</small></span>
-      </label>
-      {draft.examCreationMode === "detallada" && <div className="detail-question-list">
-        <label className="field"><WizardLabel required>Cantidad de preguntas</WizardLabel>
-          <input type="number" min={1} max={10} step={1} value={draft.examQuestionCount} onChange={(event) => setQuestionCount(event.target.value)} required />
-        </label>
-        {prompts.map((prompt, index) => <label className="field" key={index}>
-          <WizardLabel required>Pregunta {index + 1}: indicación para el agente</WizardLabel>
-          <textarea rows={3} maxLength={800} value={prompt}
-            placeholder="Ej.: Analiza conceptualmente una red neuronal y pregunta por activación, pérdida y sobreajuste."
-            onChange={(event) => update({ examQuestionPrompts: prompts.map((item, at) => at === index ? event.target.value : item) })} required />
-        </label>)}
-      </div>}
-    </fieldset>}
+    {type?.pideCantidadPreguntas && <QuestionsFields draft={draft} update={update} limits={limits} type={type} />}
   </>;
 }

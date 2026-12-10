@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from tests.helpers import CONTENTS, FUTURE_DUE_DATE, valid_request
 from activities.guards import ValidationError
 from activities.params import validate_generation_request
+from activities.weights import allocate, row_points, weights_from_parts
 
 
 def rubric(**overrides):
@@ -55,7 +56,9 @@ class GenerationRequestTest(unittest.TestCase):
                 self.assertRejected(valid_request(rubric=rubric(**{field: value})))
 
     def test_level_count_optional_or_number_in_range(self):
-        self.assertEqual(validate_generation_request(valid_request(rubric=rubric(levelCount=None)), CONTENTS)["rubric"]["levelCount"], None)
+        # Tarea, Prueba y Laboratorio traen 3 columnas por defecto (alto, medio, bajo); Investigación deja decidir al agente.
+        self.assertEqual(validate_generation_request(valid_request(rubric=rubric(levelCount=None)), CONTENTS)["rubric"]["levelCount"], 3)
+        self.assertIsNone(validate_generation_request(valid_request(activityTypeId="investigacion", rubric=rubric(levelCount=None)), CONTENTS)["rubric"]["levelCount"])
         for value in (1, 7, 0, "3", 2.5, True):
             with self.subTest(value=value):
                 self.assertRejected(valid_request(rubric=rubric(levelCount=value)))
@@ -137,3 +140,61 @@ class GenerationRequestTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QuestionWeightsTest(unittest.TestCase):
+    """Cantidad de preguntas y pesos de la rúbrica: una fila por pregunta (nunca menos) y todo suma 100 %."""
+
+    def build(self, **changes):
+        return validate_generation_request(valid_request(**changes), CONTENTS)
+
+    def test_question_types_always_need_the_question_count(self):
+        for kind in ("tarea", "prueba_solemne", "laboratorio_practico"):
+            request = valid_request(activityTypeId=kind)
+            del request["examQuestionCount"]
+            with self.subTest(kind=kind), self.assertRaises(ValidationError):
+                validate_generation_request(request, CONTENTS)
+        for count in (0, 11, 2.5, "3"):
+            with self.subTest(count=count), self.assertRaises(ValidationError):
+                self.build(examQuestionCount=count)
+
+    def test_investigacion_ignores_questions_and_weights(self):
+        built = self.build(activityTypeId="investigacion")
+        self.assertIsNone(built["examQuestionCount"])
+        self.assertNotIn("questionWeights", built["rubric"])
+        with self.assertRaises(ValidationError):
+            self.build(activityTypeId="investigacion", rubric=rubric(questionWeights=[100]))
+
+    def test_weights_default_to_an_even_split_with_one_row_per_question(self):
+        built = self.build(examQuestionCount=3, rubric=rubric(criteriaCount=1))["rubric"]
+        self.assertEqual(built["questionWeights"], [34, 33, 33])
+        self.assertEqual((built["criteriaCount"], built["levelCount"], built["extraCriteria"]), (3, 3, []))
+
+    def test_teacher_weights_and_extra_rows(self):
+        built = self.build(examQuestionCount=2, rubric=rubric(questionWeights=[60, 30], extraCriteria=[{"nombre": "Redacción", "peso": 10}]))["rubric"]
+        self.assertEqual(built["criteriaCount"], 3)
+        self.assertEqual(row_points(built | {"totalPoints": 60}), {"questions": [36, 18], "extras": [6]})
+
+    def test_invalid_weights_are_rejected(self):
+        cases = {
+            "no suman 100": rubric(questionWeights=[50, 40, 5]),
+            "menos filas que preguntas": rubric(questionWeights=[50, 50]),
+            "más pesos que preguntas": rubric(questionWeights=[25, 25, 25, 25]),
+            "peso cero": rubric(questionWeights=[100, 0, 0]),
+            "extra sin nombre": rubric(questionWeights=[40, 30, 20], extraCriteria=[{"nombre": "", "peso": 10}]),
+            "extras repetidas": rubric(questionWeights=[40, 30, 10], extraCriteria=[{"nombre": "A1", "peso": 10}, {"nombre": "a1", "peso": 10}]),
+            "demasiadas filas": rubric(questionWeights=[10] * 3, extraCriteria=[{"nombre": f"Extra {n}", "peso": 7} for n in range(10)]),
+        }
+        for label, bad in cases.items():
+            with self.subTest(case=label), self.assertRaises(ValidationError):
+                self.build(rubric=bad)
+
+    def test_allocation_always_adds_up_exactly(self):
+        for weights in ([34, 33, 33], [1, 99], [20, 20, 20, 20, 20], [7, 13, 80], [50, 50]):
+            for total, step in ((60, 0.5), (2, 0.05), (1.5, 0.05)):
+                with self.subTest(weights=weights, total=total):
+                    points = allocate(weights, total, step)
+                    self.assertAlmostEqual(sum(points), total, places=6)
+                    self.assertTrue(all(value >= step for value in points))
+        self.assertEqual(allocate([34, 33, 33], 60, 0.5), [20.5, 20, 19.5])  # igual que tests/weight-math.test.mjs
+        self.assertEqual(weights_from_parts([{"partes": [{"puntos": 20}]}, {"partes": [{"puntos": 10}]}]), [67, 33])

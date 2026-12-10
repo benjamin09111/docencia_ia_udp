@@ -7,6 +7,7 @@ from pathlib import Path
 from .guards import (ValidationError, as_dict, as_int, as_list, as_number, as_uuid, clean_text, neutralize,
                      reject_unknown_keys, safe_user_text)
 from .rubric_schema import SCALES, validate_discounts
+from .weights import equal_weights, validate_weights
 
 CATALOG_PATH = Path(__file__).resolve().parent.parent / "catalog" / "activity_types.json"
 
@@ -18,7 +19,7 @@ LIMITS = {
     "criteriaMin": 1, "criteriaMax": 12,
     "levelsMin": 2, "levelsMax": 6, "levelNameMax": 60,
     "rubricGuidanceMax": 1500,
-    "peopleMin": 2, "peopleMax": 15,
+    "peopleMin": 2, "peopleMax": 15, "defaultLevels": 3,
     "examQuestionCountMin": 1, "examQuestionCountMax": 10, "examQuestionPromptMax": 800,
     "dueDateMaxDays": 365,
 }
@@ -107,8 +108,24 @@ def validate_levels(raw_levels, expected_count=None) -> list[dict]:
     return result
 
 
-def validate_generation_request(payload, course_contents: list[str]) -> dict:
-    """Valida todo lo que llega del wizard. `course_contents` proviene de la BD, nunca del cliente."""
+def validate_question_plan(kind: dict, data: dict) -> tuple[str, int | None, list[str]]:
+    """Cantidad de preguntas (siempre en Prueba, Tarea y Laboratorio) y, en creación detallada, una indicación por pregunta."""
+    mode = data.get("examCreationMode", "general")
+    if mode not in ("general", "detallada"):
+        raise ValidationError("El modo de creación no es válido.")
+    if not kind.get("preguntas"):
+        return "general", None, []
+    count = as_int(data.get("examQuestionCount"), "cantidad de preguntas", LIMITS["examQuestionCountMin"], LIMITS["examQuestionCountMax"])
+    if mode == "general":
+        return mode, count, []
+    prompts = as_list(data.get("examQuestionPrompts") or [], "indicaciones de preguntas", count, count)
+    return mode, count, [safe_user_text(item, f"indicación de la pregunta {index}", LIMITS["examQuestionPromptMax"], 5)
+                         for index, item in enumerate(prompts, start=1)]
+
+
+def validate_generation_request(payload, course_contents: list[str], fill_weights: bool = True) -> dict:
+    """Valida todo lo que llega del wizard. `course_contents` proviene de la BD, nunca del cliente.
+    `fill_weights=False` (reutilizar una actividad) no impone filas de rúbrica por pregunta: la actividad base manda."""
     data = as_dict(payload, "solicitud")
     reject_unknown_keys(data, {"courseId", "contentIndex", "activityDescription", "activityTypeId", "dynamicId",
                                "peoplePerGroup", "modality", "durationMinutes", "dueDate", "genderReviewEnabled",
@@ -120,8 +137,13 @@ def validate_generation_request(payload, course_contents: list[str]) -> dict:
     kind = activity_type(data.get("activityTypeId"))
     dynamic, people = validate_dynamic(kind, data.get("dynamicId"), data.get("peoplePerGroup"))
     duration, due_date = validate_schedule(kind, data.get("durationMinutes"), data.get("dueDate"))
+    mode, count, prompts = validate_question_plan(kind, data)
+    pace = kind.get("minutosPorPregunta")
+    if count and pace and duration and count > duration // pace:
+        raise ValidationError(f"Con {duration} minutos caben como máximo {max(duration // pace, 1)} preguntas (una cada {pace} minutos). "
+                              "Reduce la cantidad de preguntas o aumenta la duración.")
     if kind["requiereRubrica"]:
-        rubric = validate_rubric_params(data.get("rubric"))
+        rubric = validate_rubric_params(data.get("rubric"), count, fill_weights)
     elif data.get("rubric") is not None:
         raise ValidationError(f"La actividad «{kind['titulo']}» no lleva rúbrica.")
     else:
@@ -132,18 +154,6 @@ def validate_generation_request(payload, course_contents: list[str]) -> dict:
     gender_review = data.get("genderReviewEnabled", True)
     if not isinstance(gender_review, bool):
         raise ValidationError("«genderReviewEnabled» debe ser verdadero o falso.")
-    mode = data.get("examCreationMode", "general")
-    if mode not in ("general", "detallada"):
-        raise ValidationError("El modo de creación de la prueba no es válido.")
-    count = data.get("examQuestionCount")
-    prompts = data.get("examQuestionPrompts") or []
-    if mode == "detallada":
-        count = as_int(count, "cantidad de preguntas", LIMITS["examQuestionCountMin"], LIMITS["examQuestionCountMax"])
-        prompts = as_list(prompts, "indicaciones de preguntas", count, count)
-        prompts = [safe_user_text(item, f"indicación de la pregunta {index}", LIMITS["examQuestionPromptMax"], 5)
-                   for index, item in enumerate(prompts, start=1)]
-    else:
-        count, prompts = None, []
     clarification_answers = []
     for index, item in enumerate(as_list(data.get("clarificationAnswers") or [], "respuestas de aclaración", 0, 3), start=1):
         answer = as_dict(item, f"respuesta de aclaración {index}")
@@ -164,19 +174,22 @@ def validate_generation_request(payload, course_contents: list[str]) -> dict:
         "durationMinutes": duration,
         "dueDate": due_date,
         "genderReviewEnabled": gender_review,
-        "examCreationMode": mode if kind["id"] == "prueba_solemne" else "general",
-        "examQuestionCount": count if kind["id"] == "prueba_solemne" else None,
-        "examQuestionPrompts": prompts if kind["id"] == "prueba_solemne" else [],
+        "examCreationMode": mode,
+        "examQuestionCount": count,
+        "examQuestionPrompts": prompts,
         "clarificationAnswers": clarification_answers,
         "rubric": rubric,
     }
 
 
-def validate_rubric_params(payload) -> dict:
+def validate_rubric_params(payload, question_count: int | None = None, fill_weights: bool = True) -> dict:
     """Parámetros del paso «Rúbrica» del wizard (también se usan para regenerar la rúbrica de una actividad).
-    Escala «nota»: puntaje total y exigencia. Escala «décimas»: máximo de décimas (0,1 a 6,0), sin exigencia."""
+    Escala «nota»: puntaje total y exigencia. Escala «décimas»: máximo de décimas (0,1 a 6,0), sin exigencia.
+    Con `question_count` (Prueba, Tarea, Laboratorio) la rúbrica tiene una fila por pregunta, con su peso en %, más las
+    filas extra que sume el docente; si no llegan pesos se reparten por igual. Por defecto 3 niveles."""
     rubric = as_dict(payload, "rúbrica")
-    reject_unknown_keys(rubric, {"scale", "totalPoints", "passPercent", "criteriaCount", "levelCount", "guidance", "discounts", "discountsEnabled"}, "rúbrica")
+    reject_unknown_keys(rubric, {"scale", "totalPoints", "passPercent", "criteriaCount", "levelCount", "guidance", "discounts",
+                                 "discountsEnabled", "questionWeights", "extraCriteria"}, "rúbrica")
     scale = rubric.get("scale", "nota")
     if scale not in SCALES:
         raise ValidationError("Selecciona una escala válida: nota o décimas.")
@@ -205,6 +218,13 @@ def validate_rubric_params(payload) -> dict:
     }
     if "discountsEnabled" in rubric:
         result["discountsEnabled"] = discounts_enabled
+    has_weights = rubric.get("questionWeights") is not None
+    if has_weights and not question_count:
+        raise ValidationError("Esta actividad no reparte el puntaje por pregunta.")
+    if question_count and (has_weights or fill_weights):
+        weighted = validate_weights(rubric if has_weights else {"questionWeights": equal_weights(question_count)}, question_count, LIMITS["criteriaMax"])
+        result |= weighted | {"criteriaCount": question_count + len(weighted["extraCriteria"]),
+                              "levelCount": result["levelCount"] or LIMITS["defaultLevels"]}
     return result
 
 

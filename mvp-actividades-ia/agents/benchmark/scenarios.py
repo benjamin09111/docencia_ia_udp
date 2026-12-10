@@ -21,7 +21,9 @@ def rubric(points, criteria, levels, guidance=""):
 
 def request(type_id, content, description, modality, **extra):
     base = {"courseId": COURSE_ID, "contentIndex": content, "activityDescription": description, "activityTypeId": type_id,
-            "modality": modality, "durationMinutes": None, "dueDate": None, "rubric": None}
+            "modality": modality, "durationMinutes": None, "dueDate": None, "rubric": None,
+            # Prueba, Tarea y Laboratorio piden la cantidad de preguntas (la rúbrica tiene una fila por pregunta).
+            **({"examQuestionCount": 3} if type_id in ("tarea", "prueba_solemne", "laboratorio_practico") else {})}
     base.update(extra)
     return base
 

@@ -1,13 +1,14 @@
 "use client";
 
+import type { MutableRefObject } from "react";
 import type { StoredActivity } from "../shared/activityTypes";
 import { ContentEditor } from "../activity-documents/ContentEditor";
 import { RubricSection, TeacherGuideSection } from "../activity-documents/ActivitySections";
 
-type Props = { activity: StoredActivity; onSaved: (activity: StoredActivity) => void };
+type Props = { activity: StoredActivity; onSaved: (activity: StoredActivity) => void; flushRef: MutableRefObject<(() => Promise<boolean>) | null> };
 
 /** Revisión humana previa a confirmar la actividad generada por los agentes. */
-export function ReviewStep({ activity, onSaved }: Props) {
+export function ReviewStep({ activity, onSaved, flushRef }: Props) {
   const feedback = activity.document.genderFeedback;
   if (!activity.document.entregable) {
     return <div className="type-hint">La propuesta no tiene un entregable editable. Revisa los parámetros y confirma para continuar.</div>;
@@ -24,7 +25,7 @@ export function ReviewStep({ activity, onSaved }: Props) {
         <ul className="detail-list">{feedback.correcciones.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
     </section>}
     {activity.document.guiaDocente && <TeacherGuideSection guide={activity.document.guiaDocente} />}
-    <ContentEditor activity={activity as Parameters<typeof ContentEditor>[0]["activity"]} onSaved={onSaved} />
+    <ContentEditor activity={activity as Parameters<typeof ContentEditor>[0]["activity"]} onSaved={onSaved} flushRef={flushRef} />
     {activity.document.rubrica && <section className="activity-card">
       <span className="eyebrow">RÚBRICA GENERADA</span>
       <RubricSection rubric={activity.document.rubrica} number={1} />

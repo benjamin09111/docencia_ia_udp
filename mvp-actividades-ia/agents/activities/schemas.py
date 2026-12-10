@@ -50,7 +50,7 @@ def validate_teacher_guide(raw, duration_minutes: int) -> dict:
 
 
 def validate_activity_output(raw: dict, duration_minutes, kind: dict, description=None, total_points=None,
-                             allow_images: bool = False) -> dict:
+                             allow_images: bool = False, plan: dict | None = None) -> dict:
     """Salida del Agente de Actividades: título, objetivo, guía docente (si corresponde) y entregable del estudiante.
     Con `description` (pedido del docente) también aplica las reglas de contenido; sin ella (edición manual) las omite."""
     data = as_dict(raw, "actividad")
@@ -62,7 +62,7 @@ def validate_activity_output(raw: dict, duration_minutes, kind: dict, descriptio
         raise ValidationError("este tipo de actividad no lleva guiaDocente: devuelve \"guiaDocente\": null")
     else:
         guide = None
-    handout = validate_handout(data.get("entregable"), kind, total_points, allow_images)
+    handout = validate_handout(data.get("entregable"), kind, total_points, allow_images, plan)
     if description is not None:
         check_workload(handout, duration_minutes, kind)
         check_invented_length(handout, description)

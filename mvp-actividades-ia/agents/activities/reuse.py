@@ -20,6 +20,8 @@ logger = logging.getLogger("activity_flow")
 
 def request_from_stored(activity: dict, stored: dict) -> dict:
     """Parámetros del wizard con los que se creó la actividad, en el formato que valida `params`."""
+    # Las actividades creadas antes de pedir la cantidad de preguntas la heredan de lo que ya tienen escrito.
+    written = len(activity["document"].get("entregable", {}).get("secciones", [])) or None
     return {
         "courseId": activity["courseId"], "contentIndex": stored.get("contentIndex"),
         "activityDescription": stored.get("description"), "activityTypeId": stored.get("activityTypeId"),
@@ -29,7 +31,7 @@ def request_from_stored(activity: dict, stored: dict) -> dict:
         "genderReviewEnabled": stored.get("genderReviewEnabled", True),
         "clarificationAnswers": stored.get("clarificationAnswers", []),
         "examCreationMode": stored.get("examCreationMode", "general"),
-        "examQuestionCount": stored.get("examQuestionCount"),
+        "examQuestionCount": stored.get("examQuestionCount") or written,
         "examQuestionPrompts": stored.get("examQuestionPrompts", []),
     }
 
@@ -80,7 +82,8 @@ def new_params(activity: dict, stored: dict, row: dict, payload: dict) -> dict:
         "dueDate": payload.get("dueDate"),
         "durationMinutes": activity["document"]["actividad"]["duracionMinutos"],
         # La cantidad de preguntas la manda la actividad base y lo que pida el docente, no el wizard original.
-        "examCreationMode": "general", "examQuestionCount": None, "examQuestionPrompts": [],
+        "examCreationMode": "general", "examQuestionPrompts": [],
+        "examQuestionCount": len(activity["document"]["entregable"]["secciones"]) or None,
     }
     if payload["mode"] == "version":
         request["modality"] = payload.get("modality")
@@ -88,7 +91,7 @@ def new_params(activity: dict, stored: dict, row: dict, payload: dict) -> dict:
             request["durationMinutes"] = payload["durationMinutes"]
     else:
         request["modality"] = activity["document"]["actividad"]["modalidad"]
-    return validate_generation_request(request, store.course_contents(row))
+    return validate_generation_request(request, store.course_contents(row), fill_weights=False)
 
 
 def _clean(value):

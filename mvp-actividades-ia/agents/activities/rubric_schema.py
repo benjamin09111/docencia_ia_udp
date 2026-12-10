@@ -20,7 +20,7 @@ def _plain(value: str) -> str:
     return re.sub(r"[^a-z0-9 ]", "", "".join(char for char in folded if not unicodedata.combining(char)))
 
 
-def check_quality(criteria: list[dict], levels: list[dict], total: float) -> None:
+def check_quality(criteria: list[dict], levels: list[dict], total: float, fixed_points: bool = False) -> None:
     """Reglas que no dependen del modelo: descriptores concretos, distintos entre niveles y puntajes repartidos."""
     names = [_plain(criterion["nombre"]) for criterion in criteria]
     if len(set(names)) != len(names):
@@ -36,7 +36,7 @@ def check_quality(criteria: list[dict], levels: list[dict], total: float) -> Non
             if SequenceMatcher(None, _plain(previous), _plain(current)).ratio() > SIMILAR:
                 raise ValidationError(f"los descriptores de niveles consecutivos del criterio «{criterion['nombre']}» son casi iguales; "
                                       "cada nivel debe nombrar qué falta o qué error aparece respecto del anterior")
-    if len(criteria) >= 3 and max(criterion["puntaje"] for criterion in criteria) > total * MAX_SHARE + 0.01:
+    if not fixed_points and len(criteria) >= 3 and max(criterion["puntaje"] for criterion in criteria) > total * MAX_SHARE + 0.01:
         raise ValidationError(f"ningún criterio puede valer más de la mitad del total ({total * MAX_SHARE:g}); reparte mejor los puntajes")
 
 
@@ -84,17 +84,35 @@ def validate_criteria(raw_criteria, levels: list[dict], expected_count=None, sca
     return result
 
 
+def fix_rows(data: dict, rows: dict, extras: list[dict]) -> dict:
+    """Con pesos por pregunta, los puntajes (y el nombre de las filas extra) los fija el código, no el modelo:
+    el criterio N evalúa la pregunta N, y las filas extra van al final con el nombre que escribió el docente."""
+    criteria = data.get("criterios")
+    points, names = [*rows["questions"], *rows["extras"]], [*([None] * len(rows["questions"])), *(item["nombre"] for item in extras)]
+    if not isinstance(criteria, list) or len(criteria) != len(points) or not all(isinstance(item, dict) for item in criteria):
+        return data  # la validación habitual informa la cantidad esperada
+    fixed = []
+    for criterion, value, name in zip(criteria, points, names):
+        item = {key: val for key, val in criterion.items() if key != "grupo"} | {"puntaje": value}
+        fixed.append(item | ({"nombre": name} if name else {}))
+    return data | {"criterios": fixed}
+
+
 def validate_rubric_output(raw: dict, rubric_params: dict) -> tuple[list[dict], list[dict]]:
     """Salida del Agente de Rúbricas: niveles creados por el agente y criterios que suman el total."""
     from .params import validate_levels
+    from .weights import row_points
 
     data = as_dict(raw, "rúbrica")
+    rows = row_points(rubric_params)
+    if rows:
+        data = fix_rows(data, rows, rubric_params.get("extraCriteria") or [])
     levels = validate_levels(data.get("niveles"), rubric_params["levelCount"])
     criteria = validate_criteria(data.get("criterios"), levels, rubric_params["criteriaCount"], rubric_params.get("scale", "nota"))
     total = round(sum(criterion["puntaje"] for criterion in criteria), 2)
     if abs(total - rubric_params["totalPoints"]) > 0.01:
         raise ValidationError(f"los puntajes de los criterios suman {total:g} y deben sumar exactamente {rubric_params['totalPoints']:g}")
-    check_quality(criteria, levels, rubric_params["totalPoints"])
+    check_quality(criteria, levels, rubric_params["totalPoints"], fixed_points=bool(rows))
     return levels, criteria
 
 

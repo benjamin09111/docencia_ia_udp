@@ -18,8 +18,9 @@ from activities.clarification_agent import ask as ask_clarifications
 from activities.agent_base import AgentFailed, OutOfScope
 from activities.guards import ValidationError, as_dict, as_uuid
 from activities.image_processing import MAX_UPLOAD_BYTES
-from activities.params import (LIMITS, MODALITIES, course_context, load_activity_types, validate_generation_request,
-                               validate_rubric_params)
+from activities.params import (LIMITS, MODALITIES, activity_type, course_context, load_activity_types,
+                               validate_generation_request, validate_rubric_params)
+from activities.weights import weights_from_parts
 from activities.docx_export import render_docx
 from activities.pdf_base import INSTITUTION
 from activities.pdf_export import DOCUMENTS, render_pdf
@@ -47,6 +48,7 @@ def wizard_options(connection, owner, payload):
     row = require_course(connection, owner, payload.get("courseId"))
     types = [{"id": item["id"], "titulo": item["titulo"], "descripcion": item["descripcion"], "requiereRubrica": item["requiereRubrica"],
               "pideDuracion": bool(item.get("pideDuracion")), "pideFechaEntrega": bool(item.get("pideFechaEntrega")),
+              "pideCantidadPreguntas": bool(item.get("preguntas")), "minutosPorPregunta": item.get("minutosPorPregunta"),
               "dinamicas": [{key: dynamic[key] for key in ("id", "titulo", "descripcion", "pidePersonas")} for dynamic in item.get("dinamicas", [])]}
              for item in load_activity_types()]
     return {"course": {"id": row["id"], "name": row["name"], "code": row["code"], "contents": store.course_contents(row)},
@@ -213,22 +215,42 @@ def reuse_activity(connection, owner, payload):
     return reuse.reuse(connection, owner, activity, payload, row, spend_guard, build)
 
 
+def question_count(document: dict) -> int | None:
+    """Preguntas de la actividad (Prueba, Tarea, Laboratorio): la rúbrica tiene una fila por cada una."""
+    kind = activity_type(document["actividad"]["tipo"]["id"])
+    return len(document["entregable"]["secciones"]) or None if kind.get("preguntas") else None
+
+
+def question_weights(rubric, document: dict, stored: dict):
+    """En una prueba los puntos ya están impresos: al regenerar la rúbrica mandan los pesos guardados (o los que
+    resultan de sus partes). En tareas y laboratorios el docente decide los pesos."""
+    kind = activity_type(document["actividad"]["tipo"]["id"])
+    if not (kind.get("puntajePorPregunta") and question_count(document)):
+        return rubric
+    saved = (stored.get("rubric") or {})
+    count = question_count(document)
+    if len(saved.get("questionWeights") or []) == count:
+        return as_dict(rubric, "rúbrica") | {"questionWeights": saved["questionWeights"], "extraCriteria": saved.get("extraCriteria", [])}
+    derived = weights_from_parts(document["entregable"]["secciones"])
+    return as_dict(rubric, "rúbrica") | {"questionWeights": derived, "extraCriteria": []} if derived else rubric
+
+
 def regenerate_rubric(connection, owner, payload):
     """Reutiliza el paso «Rúbrica»: vuelve a ejecutar solo el Agente de Rúbricas sobre la actividad guardada."""
     activity = require_activity(connection, owner, payload.get("activityId"), current_format=True)
     if not activity["document"].get("rubrica"):
         raise ValidationError("Esta actividad no lleva rúbrica.")
-    rubric = validate_rubric_params(payload.get("rubric"))
+    document = activity["document"]
+    stored = store.stored_params(connection, owner, activity["id"])
+    rubric = validate_rubric_params(question_weights(payload.get("rubric"), document, stored), question_count(document))
     row = store.get_course(connection, owner, activity["courseId"])
     if not row:
         raise NotFound("Curso no encontrado.")
     spend_guard(connection, owner)
-    document = activity["document"]
     params = {"content": document["actividad"]["contenido"], "modality": document["actividad"]["modalidad"], "rubric": rubric}
     levels, criteria = design_rubric(course_context(row), params, document["actividad"], document["entregable"])
     document["rubrica"] = rubric_from(rubric, levels, criteria)
-    stored = store.stored_params(connection, owner, activity["id"]) | {"rubric": rubric}
-    return store.update_activity(connection, owner, activity["id"], document, stored)
+    return store.update_activity(connection, owner, activity["id"], document, stored | {"rubric": rubric})
 
 
 def export_pdf(connection, owner, payload):

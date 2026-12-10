@@ -123,8 +123,11 @@ class ActivityAgentTest(unittest.TestCase):
 
 
 class RubricAgentTest(unittest.TestCase):
-    def run_rubric(self, fake):
+    def run_rubric(self, fake, legacy=False):
+        """`legacy` quita los pesos: la rúbrica vuelve a ser libre y el modelo decide los puntajes (actividades antiguas)."""
         request_params = params()
+        if legacy:
+            request_params["rubric"] = {key: value for key, value in request_params["rubric"].items() if key not in ("questionWeights", "extraCriteria")}
         llm_patch, env_patch = patched(FakeLlm(activity_json()))
         with llm_patch, env_patch:
             activity = design_activity(COURSE, request_params)
@@ -144,7 +147,35 @@ class RubricAgentTest(unittest.TestCase):
         for bad in (rubric_json((10, 10, 5)), rubric_json((15, 15)), rubric_json(level_ids=("N1", "N2"))):
             with self.subTest(bad=bad[:60]):
                 with self.assertRaises(AgentFailed):
-                    self.run_rubric(FakeLlm(bad, bad, bad, bad))
+                    self.run_rubric(FakeLlm(bad, bad, bad, bad), legacy=True)
+
+    def test_weighted_rubric_has_one_row_per_question_with_fixed_points(self):
+        """Con pesos, el criterio N evalúa la pregunta N y los puntos los fija el código aunque el modelo los escriba mal."""
+        fake = FakeLlm(rubric_json((10, 10, 5)))
+        levels, criteria = self.run_rubric(fake)
+        self.assertEqual([criterion["puntaje"] for criterion in criteria], [10, 10, 10])
+        data = fake.calls[0]["messages"][1]["content"]
+        self.assertIn('"filas"', data)
+        self.assertIn('"tipo": "pregunta"', data)
+
+    def test_weighted_rubric_rejects_fewer_rows_than_questions(self):
+        bad = rubric_json((15, 15))
+        with self.assertRaises(AgentFailed):
+            self.run_rubric(FakeLlm(bad, bad, bad, bad))
+
+    def test_teacher_weights_and_extra_rows(self):
+        rubric = valid_request()["rubric"] | {"questionWeights": [50, 30, 10], "extraCriteria": [{"nombre": "Redacción", "peso": 10}]}
+        request_params = params(rubric=rubric)
+        llm_patch, env_patch = patched(FakeLlm(activity_json()))
+        with llm_patch, env_patch:
+            activity = design_activity(COURSE, request_params)
+        fake = FakeLlm(rubric_json((1, 1, 1, 1)))
+        llm_patch, env_patch = patched(fake)
+        with llm_patch, env_patch:
+            _, criteria = design_rubric(COURSE, request_params, activity, activity["entregable"])
+        self.assertEqual([criterion["puntaje"] for criterion in criteria], [15, 9, 3, 3])
+        self.assertEqual(criteria[3]["nombre"], "Redacción")
+        self.assertEqual(sum(criterion["puntaje"] for criterion in criteria), 30)
 
     def test_rejects_invalid_levels_created_by_agent(self):
         bad_levels = {
@@ -161,7 +192,7 @@ class RubricAgentTest(unittest.TestCase):
 
     def test_corrects_after_feedback(self):
         fake = FakeLlm(rubric_json((10, 10, 5)), rubric_json())
-        self.run_rubric(fake)
+        self.run_rubric(fake, legacy=True)
         self.assertIn("deben sumar exactamente 30", fake.calls[1]["messages"][-1]["content"])
 
 

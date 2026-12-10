@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClarificationResult, StoredActivity, WizardOptions } from "../shared/activityTypes";
 import { ContentStep, DynamicStep, TypeStep } from "./ContentAndTypeSteps";
 import { ClarificationStep } from "./ClarificationStep";
@@ -19,6 +19,7 @@ export function ActivityWizard({ options, activityId, initialDraft = emptyDraft 
   const [isGenerating, setIsGenerating] = useState(false);
   const [reviewActivity, setReviewActivity] = useState<StoredActivity | null>(null);
   const [clarifications, setClarifications] = useState<ClarificationResult | null>(null);
+  const flushEdits = useRef<(() => Promise<boolean>) | null>(null);
   const update = useCallback((patch: Partial<WizardDraft>) => setDraft((current) => ({ ...current, ...patch })), []);
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -78,7 +79,7 @@ export function ActivityWizard({ options, activityId, initialDraft = emptyDraft 
   }
 
   function next() {
-    const message = stepError(currentStep, draft, selectedType);
+    const message = stepError(currentStep, draft, selectedType, options.limits);
     setError(message);
     if (message) return;
     if (stepKinds[step + 1] === "clarifications") void askClarifications();
@@ -97,8 +98,12 @@ export function ActivityWizard({ options, activityId, initialDraft = emptyDraft 
     setStep((current) => Math.max(0, current - 1));
   }
 
-  function confirmReview() {
-    if (reviewActivity) router.push(`/courses/${options.course.id}/activities/${reviewActivity.id}`);
+  async function confirmReview() {
+    if (!reviewActivity) return;
+    // Los cambios manuales se guardan solos; antes de salir se guarda lo que haya quedado pendiente.
+    if (flushEdits.current && !(await flushEdits.current())) return setError("No se pudieron guardar tus últimos cambios. Revisa el aviso de la edición.");
+    router.push(`/courses/${options.course.id}/activities/${reviewActivity.id}`);
+    router.refresh();
   }
 
   function submitClarifications() {
@@ -121,11 +126,12 @@ export function ActivityWizard({ options, activityId, initialDraft = emptyDraft 
       {currentStep === "type" && <TypeStep draft={draft} update={update} options={options} />}
       {currentStep === "dynamic" && <DynamicStep draft={draft} update={update} options={options} />}
       {currentStep === "content" && <ContentStep draft={draft} update={update} options={options} type={selectedType} />}
-      {currentStep === "rubric" && <RubricStep draft={draft} update={update} limits={options.limits} />}
+      {currentStep === "rubric" && <RubricStep draft={draft} update={update} limits={options.limits} type={selectedType}
+        labels={draft.examCreationMode === "detallada" ? draft.examQuestionPrompts.map((item, at) => `Pregunta ${at + 1}: ${item.slice(0, 50)}${item.length > 50 ? "…" : ""}`) : undefined} />}
       {currentStep === "clarifications" && clarifications && <ClarificationStep questions={clarifications.preguntas}
         answers={draft.clarificationAnswers} onChange={(clarificationAnswers) => update({ clarificationAnswers })}
         onSubmit={submitClarifications} onSkip={() => { update({ clarificationAnswers: [] }); void prepareReview([]); }} busy={isGenerating} />}
-      {currentStep === "review" && reviewActivity && <ReviewStep activity={reviewActivity} onSaved={setReviewActivity} />}
+      {currentStep === "review" && reviewActivity && <ReviewStep activity={reviewActivity} onSaved={setReviewActivity} flushRef={flushEdits} />}
       {error && <p className="notice error" role="alert">{error}</p>}
       <div className="wizard-actions">
         <button type="button" className="button secondary" onClick={previous} disabled={step === 0 || isGenerating}>Anterior</button>
