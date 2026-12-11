@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { StoredActivity } from "../shared/activityTypes";
+import { EXAM_TYPES, type StoredActivity } from "../shared/activityTypes";
 import { ActivityActions } from "./ActivityActions";
 import { RenewalReport } from "./RenewalReport";
 import { dueDateLabel, RubricSection, StudentHandoutSection, TeacherGuideSection } from "./ActivitySections";
@@ -36,7 +36,7 @@ export function ActivityView({ activity }: { activity: StoredActivity }) {
       </section>}
       {guiaDocente && <TeacherGuideSection guide={guiaDocente} />}
       <StudentHandoutSection activityId={activity.id} handout={entregable} objective={actividad.objetivo} number={handoutNumber}
-        dueDate={actividad.fechaEntrega} exam={actividad.tipo.id === "prueba_solemne"} scale={rubrica?.escala ?? "nota"} />
+        dueDate={actividad.fechaEntrega} exam={EXAM_TYPES.includes(actividad.tipo.id)} scale={rubrica?.escala ?? "nota"} />
       {rubrica ? <RubricSection rubric={rubrica} number={handoutNumber + 1} />
         : <p className="type-hint">Esta actividad no se califica, por lo que no tiene rúbrica.</p>}
     </>}

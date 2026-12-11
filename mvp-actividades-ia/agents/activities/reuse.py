@@ -8,7 +8,8 @@ import logging
 from . import images, renewal_report_agent, store
 from .agent_base import AgentFailed, OutOfScope
 from .guards import ValidationError, neutralize, reject_unknown_keys, safe_user_text
-from .params import LIMITS, MODALITIES, activity_type, validate_generation_request
+from .params import (LIMITS, MODALITIES, activity_type, course_context, document_title,
+                     validate_generation_request)
 from .schemas import validate_document
 
 MODES = ("copia", "version")
@@ -183,7 +184,7 @@ def reuse(connection, owner: str, activity: dict, payload: dict, row: dict, spen
         document = copying.deepcopy(source)
         document.pop("renovacion", None)
         document.pop("importacion", None)
-        document["actividad"] |= {"titulo": f"{source['actividad']['titulo'][:150]} (copia)", "contenido": params["content"],
+        document["actividad"] |= {"titulo": f"{document_title(activity_type(source['actividad']['tipo']['id']), course_context(row)['nombre'], source['actividad']['titulo'])[:150]} (copia)", "contenido": params["content"],
                                   "fechaEntrega": params["dueDate"]}
         document = validate_document(document)
         return _save(connection, owner, activity, row["id"], stored_from(params), document, keep_images)

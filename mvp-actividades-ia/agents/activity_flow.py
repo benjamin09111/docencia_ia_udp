@@ -18,7 +18,7 @@ from activities.clarification_agent import ask as ask_clarifications
 from activities.agent_base import AgentFailed, OutOfScope
 from activities.guards import ValidationError, as_dict, as_uuid
 from activities.image_processing import MAX_UPLOAD_BYTES
-from activities.params import (LIMITS, MODALITIES, activity_type, course_context, load_activity_types,
+from activities.params import (LIMITS, MODALITIES, activity_type, course_context, document_title, load_activity_types,
                                validate_generation_request, validate_rubric_params)
 from activities.weights import weights_from_parts
 from activities.docx_export import render_docx
@@ -88,6 +88,7 @@ def generate_document(course, params, base=None, changes="", previous_rubric=Non
     """Con `base` crea una versión nueva de esa actividad aplicando `changes`."""
     output = design_activity(course, params, base=base, changes=changes, keep=keep, style=style)
     gender_feedback = output.pop("_genderFeedback", None)
+    output["titulo"] = document_title(params["activityType"], course["nombre"], output["titulo"])
     rubric = None
     if params["rubric"]:
         levels, criteria = design_rubric(course, params, output, output["entregable"], previous=previous_rubric)

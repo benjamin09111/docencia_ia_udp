@@ -39,6 +39,12 @@ def activity_type(type_id) -> dict:
     raise ValidationError("Selecciona un tipo de actividad válido del catálogo.")
 
 
+def document_title(kind: dict, course_name: str, proposed: str) -> str:
+    """Algunos tipos (Examen) tienen título fijo con el nombre del curso; los demás usan el propuesto."""
+    template = kind.get("tituloFijo")
+    return template.format(curso=course_name)[:160].strip() if template and course_name else proposed
+
+
 def validate_dynamic(kind: dict, dynamic_id, people):
     """Dinámica (solo tipos que la tienen, p. ej. Recreativa) y personas por grupo (solo si la dinámica lo pide)."""
     dynamics = kind.get("dinamicas") or []

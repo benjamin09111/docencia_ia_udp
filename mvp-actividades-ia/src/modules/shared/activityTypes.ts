@@ -9,8 +9,11 @@ export type ActivityTypeOption = {
   pideCantidadPreguntas: boolean; minutosPorPregunta: number | null;
 };
 
+/** Tipos con formato de prueba escrita: partes con puntaje, nombre y RUT. */
+export const EXAM_TYPES = ["prueba_solemne", "examen"];
+
 /** Tipos cuyas preguntas llevan pauta (respuesta esperada) exclusiva del docente. */
-export const ANSWER_KEY_TYPES = ["prueba_solemne", "tarea", "laboratorio_practico"];
+export const ANSWER_KEY_TYPES = [...EXAM_TYPES, "tarea", "laboratorio_practico"];
 
 export type WizardLimits = {
   descriptionMin: number; descriptionMax: number; durationMin: number; durationMax: number;

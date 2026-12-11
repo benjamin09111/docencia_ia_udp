@@ -7,7 +7,8 @@ import unicodedata
 from . import document_text, import_agent, points, store
 from .guards import (ValidationError, as_dict, as_int, as_list, clean_text, forbidden_output, neutralize,
                      reject_unknown_keys)
-from .params import MODALITIES, activity_type, validate_rubric_params, validate_schedule
+from .params import (MODALITIES, activity_type, course_context, document_title, validate_rubric_params,
+                     validate_schedule)
 from .schemas import validate_activity_output
 
 FIELDS = {"command", "owner", "courseId", "contentIndex", "activityTypeId", "modality", "durationMinutes", "dueDate",
@@ -144,6 +145,7 @@ def import_activity(connection, owner: str, payload: dict, row: dict, spend_guar
         return validate_activity_output(_normalize(raw, request, notes), request["durationMinutes"], kind, total_points=total)
 
     output = import_agent.transcribe(text, request["kind"], validate)
+    output["titulo"] = document_title(request["kind"], course_context(row)["nombre"], output["titulo"])
     for number in _unfaithful(output["entregable"]["secciones"], text):
         notes.insert(0, f"Compara la pregunta {number} con tu archivo: parte del texto no coincide.")
     if removed:

@@ -57,8 +57,8 @@ def temp_database(description="Curso sandbox de pruebas.") -> str:
 
 
 FUTURE_DUE_DATE = (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%dT23:59")
-DURATION_TYPES = {"prueba_solemne", "laboratorio_practico", "recreativa"}
-QUESTION_TYPES = {"prueba_solemne", "tarea", "laboratorio_practico"}
+DURATION_TYPES = {"prueba_solemne", "examen", "laboratorio_practico", "recreativa"}
+QUESTION_TYPES = {"prueba_solemne", "examen", "tarea", "laboratorio_practico"}
 
 
 def valid_request(**overrides) -> dict:

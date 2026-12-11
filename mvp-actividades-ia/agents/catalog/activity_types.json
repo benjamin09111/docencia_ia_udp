@@ -19,6 +19,26 @@
     "preguntas": true
   },
   {
+    "id": "examen",
+    "pideDuracion": true,
+    "pideFechaEntrega": false,
+    "consideraciones": false,
+    "minutosPorPregunta": 8,
+    "titulo": "Examen",
+    "tituloFijo": "Examen de {curso}",
+    "descripcion": "Evaluación final escrita e individual del curso, con preguntas de desarrollo, aplicación o resolución de problemas. Su título es «Examen de» y el nombre del curso.",
+    "instrucciones": [
+      "Presentar el enunciado general y las condiciones (tiempo, materiales permitidos).",
+      "Plantear preguntas de dificultad progresiva: comprensión, aplicación y análisis.",
+      "Cerrar con una pregunta que integre el contenido."
+    ],
+    "requiereRubrica": true,
+    "formato": "prueba",
+    "puntajePorPregunta": true,
+    "pauta": true,
+    "preguntas": true
+  },
+  {
     "id": "investigacion",
     "pideDuracion": false,
     "pideFechaEntrega": true,

@@ -62,7 +62,7 @@ Next.js (UI + API)                          Python (agents/)
   indicando el error; si el modelo falla, se usa el modelo de respaldo. **Nunca se inventa contenido**: si fallan, error.
 - Modelo por agente en `.env.local` (`ACTIVITY_AGENT_MODEL`, `RUBRIC_AGENT_MODEL`, `FALLBACK_AGENT_MODEL`).
 - Catálogo de tipos de actividad en `agents/catalog/activity_types.json` (`id`, `titulo`, `descripcion`, `instrucciones`, `requiereRubrica`):
-  Prueba o Solemne, Investigación, Tarea, Laboratorio práctico (con rúbrica) y Recreativa (sin rúbrica). Recreativa trae su lista `dinamicas` (juego de roles, preguntas de reflexión, caso, lluvia de ideas, debate, share, fichas, video y reflexión, quiz, mapa conceptual, elevator pitch); las que tienen `pidePersonas: true` piden la cantidad de personas por grupo (2–15). Editar ese JSON cambia el wizard y el contexto del agente.
+  Prueba o Solemne, Examen, Investigación, Tarea, Laboratorio práctico (con rúbrica) y Recreativa (sin rúbrica). Examen es igual que Prueba, pero su título lo pone el sistema: «Examen de <curso>» (`tituloFijo`). Recreativa trae su lista `dinamicas` (juego de roles, preguntas de reflexión, caso, lluvia de ideas, debate, share, fichas, video y reflexión, quiz, mapa conceptual, elevator pitch); las que tienen `pidePersonas: true` piden la cantidad de personas por grupo (2–15). Editar ese JSON cambia el wizard y el contexto del agente.
 
 ## Formato de la rúbrica (JSON)
 

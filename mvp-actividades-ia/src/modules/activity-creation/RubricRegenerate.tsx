@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
-import type { ActivityTypeOption, Discount, StoredActivity, WizardLimits } from "../shared/activityTypes";
+import { EXAM_TYPES, type ActivityTypeOption, type Discount, type StoredActivity, type WizardLimits } from "../shared/activityTypes";
 import { RubricStep } from "./RubricStep";
 import { draftFromActivity, stepError, toRubricParams, type WizardDraft } from "./wizardState";
 
@@ -17,7 +17,7 @@ export function RubricRegenerate({ activity, limits, suggested, type }: Props) {
   const router = useRouter();
   const weighted = Boolean(type?.pideCantidadPreguntas);
   // En una prueba los puntos ya están impresos: sus pesos quedan fijos y solo se regeneran los descriptores.
-  const locked = type?.id === "prueba_solemne";
+  const locked = EXAM_TYPES.includes(type?.id ?? "");
   const [draft, setDraft] = useState<WizardDraft>(() => draftFromActivity(activity));
   const [initial] = useState(() => JSON.stringify(toRubricParams(draft, weighted)));
   const changed = JSON.stringify(toRubricParams(draft, weighted)) !== initial;

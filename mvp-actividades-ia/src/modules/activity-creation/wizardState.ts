@@ -1,4 +1,4 @@
-import { ANSWER_KEY_TYPES, type ActivityTypeOption, type ClarificationAnswer, type Discount, type ExtraCriterion, type GenerationRequest, type RubricParams, type RubricScale, type StoredActivity, type WizardLimits } from "../shared/activityTypes";
+import { ANSWER_KEY_TYPES, EXAM_TYPES, type ActivityTypeOption, type ClarificationAnswer, type Discount, type ExtraCriterion, type GenerationRequest, type RubricParams, type RubricScale, type StoredActivity, type WizardLimits } from "../shared/activityTypes";
 import { evenWeights, weightsError, weightsFromSections } from "./weightMath";
 
 /** Estado del wizard: todo parte vacío; el docente define cada parámetro. */
@@ -49,7 +49,7 @@ export function draftFromActivity(activity: StoredActivity): WizardDraft {
     examCreationMode: params.examCreationMode ?? "general",
     examQuestionCount: count ? String(count) : "",
     examQuestionPrompts: params.examQuestionPrompts ?? [],
-    questionWeights: saved?.questionWeights ?? (typeId === "prueba_solemne" ? weightsFromSections(sections) : evenWeights(count)),
+    questionWeights: saved?.questionWeights ?? (EXAM_TYPES.includes(typeId) ? weightsFromSections(sections) : evenWeights(count)),
     extraCriteria: saved?.extraCriteria ?? [],
   };
 }

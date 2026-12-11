@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useState, type MutableRefObject } from "react";
-import { ANSWER_KEY_TYPES, type ActivityDocument, type SectionImage, type StoredActivity, type StudentHandout } from "../shared/activityTypes";
+import { ANSWER_KEY_TYPES, EXAM_TYPES, type ActivityDocument, type SectionImage, type StoredActivity, type StudentHandout } from "../shared/activityTypes";
 import { SaveStatus } from "../shared/SaveStatus";
 import { useAutoSave } from "../shared/useAutoSave";
 import { addQuestion, citeFigure } from "./addQuestion";
@@ -19,7 +19,7 @@ export function ContentEditor({ activity, onSaved, flushRef }: {
   const [title, setTitle] = useState(activity.document.actividad.titulo);
   const [objective, setObjective] = useState(activity.document.actividad.objetivo);
   const [handout, setHandout] = useState<StudentHandout>(activity.document.entregable);
-  const exam = activity.document.actividad.tipo.id === "prueba_solemne";
+  const exam = EXAM_TYPES.includes(activity.document.actividad.tipo.id);
   const answerKey = ANSWER_KEY_TYPES.includes(activity.document.actividad.tipo.id);
   const viewUrl = `/courses/${activity.courseId}/activities/${activity.id}`;
   const patch = (changes: Partial<StudentHandout>) => setHandout((current) => ({ ...current, ...changes }));
